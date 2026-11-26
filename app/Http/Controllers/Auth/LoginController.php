@@ -27,19 +27,37 @@ class LoginController extends Controller
             $request->session()->regenerate();
 
             $user = Auth::user();
+
+            // Allow inactive STUDENTS to log in (read-only/view mode)
+            // Block inactive non-student accounts
+            if ($user->status === 'inactive' && $user->role !== 'student') {
+                Auth::logout();
+                $request->session()->invalidate();
+                $request->session()->regenerateToken();
+
+                ActivityLogService::logLogin($credentials['email'], false);
+
+                return back()->withErrors([
+                    'email' => 'This account has been deactivated. Please contact the administrator.',
+                ])->onlyInput('email');
+            }
             
             // Log successful login
             ActivityLogService::logLogin($credentials['email'], true);
 
+            // Redirect based on role
             if ($user->role === 'admin') {
                 return redirect()->route('admin.dashboard');
-            } elseif ($user->role === 'coordinator') {
+            } elseif ($user->role === 'school_coordinator') {
+                return redirect()->route('school-coordinator.dashboard');
+            } elseif ($user->role === 'coordinator' || $user->role === 'supervisor') {
+                if ($user->role === 'supervisor') {
+                    $user->update(['role' => 'coordinator']);
+                }
                 return redirect()->route('coordinator.dashboard');
-            } elseif ($user->role === 'supervisor') {
-                return redirect()->route('supervisor.dashboard');
+            } elseif ($user->role === 'student') {
+                return redirect()->route('student.dashboard');
             }
-
-            return redirect()->route('student.dashboard');
         }
 
         // Check if email exists to provide specific error

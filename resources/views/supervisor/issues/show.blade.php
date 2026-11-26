@@ -109,7 +109,7 @@
 
                     <div class="mb-3">
                         <small class="text-muted">Company</small>
-                        <p class="h6">{{ $issue->company->fname ?? 'N/A' }}</p>
+                        <p class="h6">{{ $issue->student?->ojtInfo?->company_name ?? 'N/A' }}</p>
                     </div>
                 </div>
             </div>

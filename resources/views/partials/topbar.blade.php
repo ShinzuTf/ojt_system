@@ -6,17 +6,25 @@
             <svg width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
         </button>
 
-        {{-- Breadcrumb --}}
+        {{-- Page Title / Breadcrumb --}}
         <div class="topbar-breadcrumb">
-            @yield('breadcrumb')
+            @hasSection('page-title')
+                <span class="current">@yield('page-title')</span>
+            @else
+                <span class="current">OJT System</span>
+            @endif
         </div>
     </div>
 
     <div class="topbar-right">
-        {{-- Notifications --}}
-        <button class="topbar-icon-btn" title="Notifications">
-            <svg width="20" height="20" fill="none" stroke="currentColor" stroke-width="1.8" viewBox="0 0 24 24"><path d="M15 17h5l-1.405-1.405A2.032 2.032 0 0118 14.158V11a6.002 6.002 0 00-4-5.659V5a2 2 0 10-4 0v.341C7.67 6.165 6 8.388 6 11v3.159c0 .538-.214 1.055-.595 1.436L4 17h5m6 0v1a3 3 0 11-6 0v-1m6 0H9"/></svg>
-            <span class="notif-dot"></span>
-        </button>
+        {{-- Logged-in user info (compact) --}}
+        <div class="topbar-user-info">
+            <div class="topbar-user-avatar">
+                {{ strtoupper(substr(auth()->user()->fname ?? 'U', 0, 1)) }}{{ strtoupper(substr(auth()->user()->lname ?? 'S', 0, 1)) }}
+            </div>
+            <div class="topbar-user-name d-none d-md-block">
+                {{ auth()->user()->fname ?? 'User' }} {{ auth()->user()->lname ?? '' }}
+            </div>
+        </div>
     </div>
 </header>

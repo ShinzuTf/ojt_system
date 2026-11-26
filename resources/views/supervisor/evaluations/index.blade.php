@@ -17,7 +17,7 @@
 {{-- Filters --}}
 <div class="card" style="margin-bottom:22px;">
     <div class="card-body" style="padding:18px 24px;">
-        <form method="GET" action="{{ route('supervisor.evaluations') }}" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px;">
+        <form method="GET" action="{{ route('supervisor.evaluations') }}" style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:12px;" data-auto-submit="true">
             <div>
                 <label style="font-size:0.8rem; font-weight:600; color:var(--gray-600); display:block; margin-bottom:6px;">Trainee</label>
                 <select name="trainee_id" style="width:100%; padding:8px 12px; border:1px solid var(--gray-200); border-radius:6px; font-size:0.9rem;">
@@ -86,7 +86,14 @@
                                 {{ $eval->evaluation_date->format('M d, Y') }}
                             </td>
                             <td style="padding:14px 24px; font-weight:600; color:var(--primary);">
-                                {{ number_format($eval->average_rating ?? 0, 1) }}/5
+                                @if($eval->final_numerical_rating)
+                                    <span>{{ number_format($eval->final_numerical_rating, 2) }}%</span>
+                                    @if($eval->adjectival_rating)
+                                        <small class="d-block text-muted" style="font-size:0.75rem; font-weight:normal;">{{ $eval->adjectival_rating }}</small>
+                                    @endif
+                                @else
+                                    {{ number_format($eval->average_rating ?? 0, 1) }}/5
+                                @endif
                             </td>
                             <td style="padding:14px 24px;">
                                 @if($eval->status === 'approved')
@@ -108,7 +115,7 @@
                         </tr>
                     @empty
                         <tr>
-                            <td colspan="6" style="padding:40px 24px; text-align:center; color:var(--gray-400);">
+                            <td colspan="5" style="padding:40px 24px; text-align:center; color:var(--gray-400);">
                                 No evaluations found.
                             </td>
                         </tr>
@@ -116,9 +123,9 @@
                 </tbody>
             </table>
         </div>
-        @if($evaluations->hasPages())
+        @if(method_exists($evaluations, 'hasPages') && $evaluations->hasPages())
             <div style="padding:18px 24px; border-top:1px solid var(--gray-100); display:flex; justify-content:center;">
-                {{ $evaluations->links() }}
+                {{ $evaluations->links('pagination::bootstrap-5') }}
             </div>
         @endif
     </div>

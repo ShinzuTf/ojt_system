@@ -21,7 +21,7 @@
 @if(!$isComplete)
 <div class="alert alert-warning" style="margin-bottom:20px;">
     <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8v4m0 4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
-    <span>Your OJT profile is <strong>incomplete</strong>. Please fill in your student number, course, and company details to proceed with document submissions.</span>
+    <span>Your OJT profile is <strong>incomplete</strong>. Please fill in your student number, course, and company details to proceed with system reports and monitoring.</span>
 </div>
 @else
 <div class="alert alert-success" style="margin-bottom:20px; background:var(--success-light); border-color:var(--success);">
@@ -136,11 +136,6 @@
                     <label class="form-label" for="ojt_start">OJT Start Date</label>
                     <input type="date" id="ojt_start" name="ojt_start" class="form-input"
                         value="{{ old('ojt_start', $ojt->ojt_start?->format('Y-m-d')) }}">
-                </div>
-                <div class="form-group">
-                    <label class="form-label" for="ojt_end">OJT End Date</label>
-                    <input type="date" id="ojt_end" name="ojt_end" class="form-input"
-                        value="{{ old('ojt_end', $ojt->ojt_end?->format('Y-m-d')) }}">
                 </div>
             </div>
         </div>

@@ -3,8 +3,10 @@
 namespace App\Http\Controllers\Supervisor;
 
 use App\Http\Controllers\Controller;
-use App\Models\User;
+use App\Models\DailyTimeRecord;
 use App\Models\Evaluation;
+use App\Models\OjtPlacement;
+use App\Models\User;
 use Illuminate\Http\Request;
 
 class TraineeController extends Controller
@@ -16,12 +18,12 @@ class TraineeController extends Controller
     {
         $supervisor = auth()->user();
         
-        // Only show trainees from the coordinator's assigned company
+        // Only show trainees assigned to this supervisor via placements
         $trainees = User::where('role', 'student')
+            ->whereHas('placements', function ($query) use ($supervisor) {
+                $query->where('supervisor_id', $supervisor->id);
+            })
             ->with('ojtInfo')
-            ->join('ojt_info', 'users.id', '=', 'ojt_info.user_id')
-            ->where('ojt_info.company_email', $supervisor->company_email)
-            ->select('users.*')
             ->orderBy('users.lname')
             ->orderBy('users.fname')
             ->paginate(15);
@@ -38,19 +40,33 @@ class TraineeController extends Controller
 
         $trainee = User::where('id', $id)
             ->where('role', 'student')
+            ->whereHas('placements', function ($query) use ($supervisor) {
+                $query->where('supervisor_id', $supervisor->id);
+            })
             ->with('ojtInfo')
             ->firstOrFail();
-
-        // Verify that the trainee belongs to the supervisor's company
-        if (!$trainee->ojtInfo || $trainee->ojtInfo->company_email !== $supervisor->company_email) {
-            abort(403, 'You do not have permission to view this trainee.');
-        }
 
         // Get evaluation history for this trainee by this supervisor
         $evaluations = Evaluation::where('trainee_id', $id)
             ->where('supervisor_id', $supervisor->id)
             ->latest('evaluation_date')
             ->paginate(10);
+
+        // Get the current placement under this supervisor
+        $currentPlacement = OjtPlacement::where('student_id', $id)
+            ->where('supervisor_id', $supervisor->id)
+            ->whereIn('status', ['active', 'completed'])
+            ->with('company')
+            ->latest('end_date')
+            ->first();
+
+        $currentPlacementVerifiedHours = 0;
+        if ($currentPlacement) {
+            $currentPlacementVerifiedHours = DailyTimeRecord::forStudent($id)
+                ->verified()
+                ->whereBetween('record_date', [$currentPlacement->start_date, $currentPlacement->end_date])
+                ->sum('hours_worked');
+        }
 
         // Calculate evaluation statistics
         $stats = [
@@ -68,6 +84,12 @@ class TraineeController extends Controller
                 ->where('status', 'needs_revision')
                 ->count(),
         ];
+
+        // Determine whether supervisor may create a new evaluation for this trainee
+        $canEvaluate = $trainee->placements()
+            ->where('supervisor_id', $supervisor->id)
+            ->where('status', 'completed')
+            ->exists();
 
         // Calculate average ratings
         $avgRatings = [
@@ -103,7 +125,10 @@ class TraineeController extends Controller
             'supervisor',
             'evaluations',
             'stats',
-            'avgRatings'
+            'avgRatings',
+            'canEvaluate',
+            'currentPlacement',
+            'currentPlacementVerifiedHours'
         ));
     }
 }

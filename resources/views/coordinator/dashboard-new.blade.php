@@ -5,73 +5,68 @@
 
 @section('content')
 <div class="container-fluid">
-    <!-- Quick Stats -->
-    <div class="row mb-4">
-        <div class="col-md-3 col-sm-6 mb-3">
-            <div class="stat-card">
-                <div class="stat-icon"><i class="bi bi-mortarboard"></i></div>
-                <div class="stat-number">{{ $studentCount ?? 0 }}</div>
-                <div class="stat-label">Total Students</div>
-            </div>
+    {{-- Header Banner --}}
+    <div class="d-flex justify-content-between align-items-center mb-4 flex-wrap gap-2">
+        <div>
+            <h3 class="fw-bold mb-1" style="color:var(--gray-900, #0f172a); letter-spacing:-0.02em;">Coordinator Portal</h3>
+            <p class="text-muted mb-0" style="font-size:0.88rem;">Monitor assigned trainees, verify DTRs, and resolve issues</p>
         </div>
-        <div class="col-md-3 col-sm-6 mb-3">
-            <div class="stat-card">
-                <div class="stat-icon"><i class="bi bi-briefcase"></i></div>
-                <div class="stat-number">{{ $activePlacementCount ?? 0 }}</div>
-                <div class="stat-label">Active Placements</div>
-            </div>
-        </div>
-        <div class="col-md-3 col-sm-6 mb-3">
-            <div class="stat-card">
-                <div class="stat-icon"><i class="bi bi-exclamation-lg"></i></div>
-                <div class="stat-number">{{ $openIssueCount ?? 0 }}</div>
-                <div class="stat-label">Open Issues</div>
-            </div>
-        </div>
-        <div class="col-md-3 col-sm-6 mb-3">
-            <div class="stat-card">
-                <div class="stat-icon"><i class="bi bi-award"></i></div>
-                <div class="stat-number">{{ $certificationCount ?? 0 }}</div>
-                <div class="stat-label">Certifications</div>
-            </div>
+        <div class="d-flex gap-2 flex-wrap">
+            <a href="{{ route('coordinator.dtr.index') }}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-geo-alt-fill text-danger me-1"></i> Office Location &amp; DTR Schedule
+            </a>
+            <a href="{{ route('coordinator.students.index') }}" class="btn btn-outline-primary btn-sm">
+                <i class="bi bi-people me-1"></i> My Trainees
+            </a>
+            <a href="{{ route('coordinator.evaluations.index') }}" class="btn btn-primary btn-sm">
+                <i class="bi bi-star me-1"></i> Evaluations
+            </a>
         </div>
     </div>
 
-    <!-- At-Risk Students -->
-    <div class="row mb-4">
-        <div class="col-lg-8">
+    <!-- Assigned Students -->
+    <div class="row g-4 mb-4 align-items-start">
+        <div class="col-12">
             <div class="card">
-                <div class="card-header">
-                    <h5><i class="bi bi-exclamation-circle"></i> Students Requiring Attention</h5>
+                <div class="card-header d-flex justify-content-between align-items-center">
+                    <div class="d-flex align-items-center gap-2">
+                        <div style="width:32px; height:32px; border-radius:8px; background:#f5f3ff; color:#6d28d9; display:flex; align-items:center; justify-content:center; border:1px solid #ddd6fe;">
+                            <i class="bi bi-people-fill"></i>
+                        </div>
+                        <h5 class="mb-0 card-title">Assigned Students</h5>
+                    </div>
+                    <a href="{{ route('coordinator.students.index') }}" class="btn btn-sm btn-ghost">View All</a>
                 </div>
-                <div class="card-body">
+                <div class="card-body p-0">
                     @if($atRiskStudents && $atRiskStudents->count())
-                        <div class="table-responsive">
-                            <table class="table">
+                        <div class="table-wrapper">
+                            <table class="data-table mb-0">
                                 <thead>
                                     <tr>
                                         <th>Student</th>
                                         <th>Company</th>
                                         <th>Hours</th>
-                                        <th>Progress</th>
-                                        <th>Days Remaining</th>
-                                        <th>Action</th>
+                                        <th style="min-width:160px;">Progress</th>
                                     </tr>
                                 </thead>
                                 <tbody>
                                     @foreach($atRiskStudents as $student)
+                                        @php
+                                            $req = $student->currentPlacement->total_required_hours ?? 720;
+                                            $done = $student->totalHours ?? 0;
+                                            $pct = $req > 0 ? min(100, round(($done / $req) * 100)) : 0;
+                                        @endphp
                                         <tr>
-                                            <td><strong>{{ $student->name }}</strong></td>
-                                            <td>{{ $student->currentPlacement->company_name ?? 'N/A' }}</td>
-                                            <td>{{ $student->totalHours ?? 0 }} / {{ $student->currentPlacement->total_required_hours ?? 480 }} hrs</td>
+                                            <td><strong>{{ $student->full_name }}</strong></td>
+                                            <td><span class="text-muted" style="font-size:0.85rem;">{{ $student->currentPlacement->company_display_name }}</span></td>
+                                            <td><strong style="color:var(--purple-700);">{{ $done }}</strong> <span class="text-muted" style="font-size:0.78rem;">/ {{ $req }} hrs</span></td>
                                             <td>
-                                                <div class="progress" style="height: 20px;">
-                                                    <div class="progress-bar" style="width: {{ ($student->totalHours ?? 0) / ($student->currentPlacement->total_required_hours ?? 480) * 100 }}%"></div>
+                                                <div class="d-flex align-items-center gap-2">
+                                                    <div class="progress flex-grow-1" style="height: 7px; background:#e2e8f0; border-radius:999px;">
+                                                        <div class="progress-bar" style="width: {{ $pct }}%; background: linear-gradient(90deg, #7c3aed, #6d28d9); border-radius:999px;"></div>
+                                                    </div>
+                                                    <span style="font-size:0.75rem; font-weight:700; color:var(--gray-600);">{{ $pct }}%</span>
                                                 </div>
-                                            </td>
-                                            <td>{{ $student->currentPlacement->getDaysRemaining() ?? 0 }} days</td>
-                                            <td>
-                                                <a href="{{ route('coordinator.placements.show', $student->currentPlacement->id ?? 0) }}" class="btn btn-sm btn-primary">View</a>
                                             </td>
                                         </tr>
                                     @endforeach
@@ -79,96 +74,47 @@
                             </table>
                         </div>
                     @else
-                        <div class="empty-state">
-                            <p>All students are on track</p>
+                        <div class="empty-state" style="padding: 28px 20px;">
+                            <i class="bi bi-people text-muted fs-2 mb-2"></i>
+                            <h3>No Students Assigned</h3>
+                            <p class="mb-0">No trainees are assigned to your supervision yet.</p>
                         </div>
                     @endif
                 </div>
             </div>
         </div>
-
-        <!-- System Overview -->
-        <div class="col-lg-4">
-            <div class="card">
-                <div class="card-header">
-                    <h5><i class="bi bi-graph-up"></i> System Overview</h5>
-                </div>
-                <div class="card-body">
-                    <div class="mb-3">
-                        <p class="text-muted small mb-1">Placements On Track</p>
-                        <p><strong style="font-size: 20px;">{{ $onTrackCount ?? 0 }}</strong> / {{ $activePlacementCount ?? 0 }}</p>
-                    </div>
-                    <div class="mb-3">
-                        <p class="text-muted small mb-1">Reports Submitted</p>
-                        <p><strong style="font-size: 20px;">{{ $reportCount ?? 0 }}</strong></p>
-                    </div>
-                    <div class="mb-3">
-                        <p class="text-muted small mb-1">Issues Resolved</p>
-                        <p><strong style="font-size: 20px;">{{ $resolvedIssueCount ?? 0 }}</strong></p>
-                    </div>
-                    <div class="mb-3">
-                        <p class="text-muted small mb-1">Avg Completion %</p>
-                        <p><strong style="font-size: 20px;">{{ round($avgCompletion ?? 0) }}%</strong></p>
-                    </div>
-                </div>
-            </div>
-        </div>
     </div>
 
-    <!-- Issue Resolution -->
-    <div class="row mb-4">
-        <div class="col-lg-6">
+    <!-- Issues -->
+    <div class="row g-4 mb-4">
+        <div class="col-12">
             <div class="card">
-                <div class="card-header">
-                    <h5><i class="bi bi-shield-exclamation"></i> Issues Requiring Resolution</h5>
+                <div class="card-header d-flex align-items-center gap-2">
+                    <div style="width:32px; height:32px; border-radius:8px; background:#fee2e2; color:#b91c1c; display:flex; align-items:center; justify-content:center; border:1px solid #fecaca;">
+                        <i class="bi bi-shield-exclamation"></i>
+                    </div>
+                    <h5 class="mb-0 card-title">Issues</h5>
                 </div>
                 <div class="card-body">
                     @if($pendingIssues && $pendingIssues->count())
-                        <div class="timeline">
+                        <div style="display:flex; flex-direction:column; gap:10px;">
                             @foreach($pendingIssues->take(5) as $issue)
-                                <div class="timeline-item mb-3">
-                                    <p class="mb-1"><strong>{{ ucfirst($issue->issue_type) }}</strong> - {{ $issue->student->name }}</p>
-                                    <small class="text-muted">{{ $issue->created_at->diffForHumans() }}</small>
-                                    <p class="mt-2 mb-0">
-                                        <a href="{{ route('coordinator.issues.show', $issue->id) }}" class="btn btn-sm btn-primary">Review</a>
-                                    </p>
+                                <div style="background:#fff; border:1px solid #e2e8f0; border-radius:10px; padding:12px 14px; display:flex; align-items:center; justify-content:space-between; gap:12px;">
+                                    <div>
+                                        <div style="font-weight:700; color:#0f172a; font-size:0.88rem;">{{ ucfirst($issue->issue_type) }}</div>
+                                        <div style="font-size:0.8rem; color:#64748b; margin-top:2px;">{{ $issue->student?->full_name ?? 'Unknown student' }} • <span style="font-size:0.75rem;">{{ $issue->created_at->diffForHumans() }}</span></div>
+                                    </div>
                                 </div>
                             @endforeach
                         </div>
                         @if($openIssueCount > 5)
-                            <a href="{{ route('coordinator.issues.index') }}" class="btn btn-outline-primary btn-sm mt-3">View All ({{ $openIssueCount }})</a>
+                            <a href="{{ route('coordinator.issues.index') }}" class="btn btn-outline-primary btn-sm mt-3 w-100 justify-content-center">View All ({{ $openIssueCount }})</a>
                         @endif
                     @else
-                        <div class="empty-state">
-                            <p>No pending issues</p>
-                        </div>
-                    @endif
-                </div>
-            </div>
-        </div>
-
-        <div class="col-lg-6">
-            <div class="card">
-                <div class="card-header">
-                    <h5><i class="bi bi-award"></i> Pending Certifications</h5>
-                </div>
-                <div class="card-body">
-                    @if($pendingCertifications && $pendingCertifications->count())
-                        @foreach($pendingCertifications->take(5) as $cert)
-                            <div class="mb-3 pb-3" style="border-bottom: 1px solid #dee2e6;">
-                                <p class="mb-1"><strong>{{ $cert->student->name }}</strong></p>
-                                <p class="text-muted small mb-2">{{ $cert->placement->company_name }}</p>
-                                <p class="mb-2">Rating: <strong>{{ $cert->final_rating }} / 5</strong></p>
-                                <a href="{{ route('coordinator.certifications.approve', $cert->id) }}" class="btn btn-sm btn-success">Approve</a>
-                                <a href="{{ route('coordinator.certifications.reject', $cert->id) }}" class="btn btn-sm btn-danger">Reject</a>
-                            </div>
-                        @endforeach
-                        @if($certificationCount > 5)
-                            <a href="{{ route('coordinator.certifications.index') }}" class="btn btn-outline-primary btn-sm mt-2">View All ({{ $certificationCount }})</a>
-                        @endif
-                    @else
-                        <div class="empty-state">
-                            <p>No pending certifications</p>
+                        <div class="empty-state" style="padding: 24px 20px;">
+                            <i class="bi bi-shield-check text-success fs-2 mb-2"></i>
+                            <h3>No Pending Issues</h3>
+                            <p class="mb-0">All reported student issues are resolved.</p>
                         </div>
                     @endif
                 </div>
@@ -176,35 +122,5 @@
         </div>
     </div>
 
-    <!-- Quick Actions -->
-    <div class="card">
-        <div class="card-header">
-            <h5><i class="bi bi-lightning"></i> Quick Actions</h5>
-        </div>
-        <div class="card-body">
-            <div class="row">
-                <div class="col-md-3 mb-2">
-                    <a href="{{ route('coordinator.placements.create') }}" class="btn btn-primary w-100">
-                        <i class="bi bi-plus"></i> Set Student Company
-                    </a>
-                </div>
-                <div class="col-md-3 mb-2">
-                    <a href="{{ route('coordinator.placements.index') }}" class="btn btn-primary w-100">
-                        <i class="bi bi-briefcase"></i> Company Assignments
-                    </a>
-                </div>
-                <div class="col-md-3 mb-2">
-                    <a href="{{ route('coordinator.supervisor-reports.index') }}" class="btn btn-primary w-100">
-                        <i class="bi bi-bar-chart"></i> Supervisor Reports
-                    </a>
-                </div>
-                <div class="col-md-3 mb-2">
-                    <a href="{{ route('coordinator.certifications.index') }}" class="btn btn-primary w-100">
-                        <i class="bi bi-award"></i> Certifications
-                    </a>
-                </div>
-            </div>
-        </div>
-    </div>
 </div>
 @endsection

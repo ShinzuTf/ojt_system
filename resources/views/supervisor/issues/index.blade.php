@@ -20,7 +20,7 @@
 
     <div class="card mb-4">
         <div class="card-header bg-light border-bottom">
-            <h5 class="mb-0"><i class="bi bi-list-check"></i> Open Issues to Address</h5>
+            <h5 class="mb-0"><i class="bi bi-list-check"></i> All Issues</h5>
         </div>
         <div class="card-body">
             @if($issues && $issues->count())
@@ -31,7 +31,6 @@
                                 <th>Type</th>
                                 <th>Trainee</th>
                                 <th>Reported</th>
-                                <th>Impact</th>
                                 <th>Status</th>
                                 <th>Action</th>
                             </tr>
@@ -50,15 +49,6 @@
                                     </td>
                                     <td><strong>{{ $issue->student->fname ?? 'N/A' }} {{ $issue->student->lname ?? '' }}</strong></td>
                                     <td>{{ $issue->created_at->format('M d, Y') }}</td>
-                                    <td>
-                                        @if($issue->impact === 'high')
-                                            <span class="badge bg-danger">High</span>
-                                        @elseif($issue->impact === 'medium')
-                                            <span class="badge bg-warning">Medium</span>
-                                        @else
-                                            <span class="badge bg-info">Low</span>
-                                        @endif
-                                    </td>
                                     <td>
                                         @if($issue->status === 'reported')
                                             <span class="badge bg-warning">Reported</span>
@@ -85,13 +75,13 @@
                 </div>
                 
                 <nav>
-                    {{ $issues->links() }}
+                    {{ $issues->links('pagination::bootstrap-5') }}
                 </nav>
             @else
                 <div class="empty-state">
                     <i class="bi bi-check-circle" style="font-size: 3rem; color: #ccc;"></i>
-                    <p class="text-muted mt-3"><strong>No open issues</strong></p>
-                    <small class="text-secondary">All trainee issues have been resolved</small>
+                    <p class="text-muted mt-3"><strong>No issues found</strong></p>
+                    <small class="text-secondary">You haven't reported any trainee issues yet.</small>
                 </div>
             @endif
         </div>

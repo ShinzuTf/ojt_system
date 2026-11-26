@@ -34,6 +34,12 @@ class DailyTimeRecordController extends Controller
             'record_date' => 'required|date',
             'time_in' => 'required|date_format:H:i',
             'time_out' => 'nullable|date_format:H:i',
+            'time_in_latitude' => 'nullable|numeric|between:-90,90',
+            'time_in_longitude' => 'nullable|numeric|between:-180,180',
+            'time_in_address' => 'nullable|string|max:500',
+            'time_out_latitude' => 'nullable|numeric|between:-90,90',
+            'time_out_longitude' => 'nullable|numeric|between:-180,180',
+            'time_out_address' => 'nullable|string|max:500',
             'notes' => 'nullable|string',
         ]);
 
@@ -43,8 +49,14 @@ class DailyTimeRecordController extends Controller
             'student_id' => $student->id,
             'record_date' => $validated['record_date'],
             'time_in' => $validated['time_in'],
-            'time_out' => $validated['time_out'],
-            'notes' => $validated['notes'],
+            'time_in_latitude' => $validated['time_in_latitude'] ?? null,
+            'time_in_longitude' => $validated['time_in_longitude'] ?? null,
+            'time_in_address' => $validated['time_in_address'] ?? null,
+            'time_out' => $validated['time_out'] ?? null,
+            'time_out_latitude' => $validated['time_out_latitude'] ?? null,
+            'time_out_longitude' => $validated['time_out_longitude'] ?? null,
+            'time_out_address' => $validated['time_out_address'] ?? null,
+            'notes' => $validated['notes'] ?? null,
             'status' => 'pending',
         ]);
 
@@ -68,6 +80,12 @@ class DailyTimeRecordController extends Controller
         $validated = $request->validate([
             'time_in' => 'required|date_format:H:i',
             'time_out' => 'nullable|date_format:H:i',
+            'time_in_latitude' => 'nullable|numeric|between:-90,90',
+            'time_in_longitude' => 'nullable|numeric|between:-180,180',
+            'time_in_address' => 'nullable|string|max:500',
+            'time_out_latitude' => 'nullable|numeric|between:-90,90',
+            'time_out_longitude' => 'nullable|numeric|between:-180,180',
+            'time_out_address' => 'nullable|string|max:500',
             'notes' => 'nullable|string',
         ]);
 
@@ -83,7 +101,7 @@ class DailyTimeRecordController extends Controller
     {
         $supervisor = auth()->user();
         
-        if ($supervisor->role !== 'supervisor') {
+        if (!in_array($supervisor->role, ['coordinator', 'admin'], true)) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -101,7 +119,7 @@ class DailyTimeRecordController extends Controller
     {
         $supervisor = auth()->user();
         
-        if ($supervisor->role !== 'supervisor') {
+        if (!in_array($supervisor->role, ['coordinator', 'admin'], true)) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -119,7 +137,7 @@ class DailyTimeRecordController extends Controller
     {
         $supervisor = auth()->user();
         
-        if ($supervisor->role !== 'supervisor') {
+        if (!in_array($supervisor->role, ['coordinator', 'admin'], true)) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -164,7 +182,7 @@ class DailyTimeRecordController extends Controller
     {
         $supervisor = auth()->user();
         
-        if ($supervisor->role !== 'supervisor') {
+        if (!in_array($supervisor->role, ['coordinator', 'admin'], true)) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -181,7 +199,7 @@ class DailyTimeRecordController extends Controller
     {
         $supervisor = auth()->user();
         
-        if ($supervisor->role !== 'supervisor') {
+        if (!in_array($supervisor->role, ['coordinator', 'admin'], true)) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -195,7 +213,7 @@ class DailyTimeRecordController extends Controller
     {
         $supervisor = auth()->user();
         
-        if ($supervisor->role !== 'supervisor') {
+        if (!in_array($supervisor->role, ['coordinator', 'admin'], true)) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 

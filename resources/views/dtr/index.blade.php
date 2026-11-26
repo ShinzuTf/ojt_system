@@ -14,7 +14,7 @@
             <!-- Filters -->
             <div class="card shadow mb-4">
                 <div class="card-body">
-                    <form action="{{ route('dtr.index') }}" method="GET" class="form-inline">
+                    <form action="{{ route('dtr.index') }}" method="GET" class="form-inline" data-auto-submit="true">
                         <div class="form-group mr-3">
                             <label for="filterDate" class="mr-2">Date:</label>
                             <input type="date" id="filterDate" name="date" class="form-control" value="{{ request('date') }}">
@@ -115,7 +115,7 @@
             <!-- Pagination -->
             @if($dtrs->hasPages())
             <div class="d-flex justify-content-center mt-4">
-                {{ $dtrs->links() }}
+                {{ $dtrs->links('pagination::bootstrap-5') }}
             </div>
             @endif
         </div>

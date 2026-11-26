@@ -18,30 +18,12 @@ class StudentIssueController extends Controller
 
     public function create()
     {
-        return view('student.issues.create');
+        abort(403, 'Students are not allowed to report issues.');
     }
 
     public function store(Request $request)
     {
-        $validated = $request->validate([
-            'issue_type' => 'required|in:absence,performance,workplace_issue,health_safety,schedule,other',
-            'description' => 'required|string|min:10',
-            'impact' => 'required|in:low,medium,high',
-            'attachments.*' => 'nullable|file|max:5120',
-        ]);
-
-        $user = Auth::user();
-        
-        Issue::create([
-            'student_id' => $user->id,
-            'reported_by' => $user->id,
-            'issue_type' => $validated['issue_type'],
-            'description' => $validated['description'],
-            'impact' => $validated['impact'],
-            'status' => 'reported',
-        ]);
-
-        return redirect()->route('student.issues.index')->with('success', 'Issue reported successfully. Your supervisor will be notified.');
+        abort(403, 'Students are not allowed to report issues.');
     }
 
     public function show(Issue $issue)

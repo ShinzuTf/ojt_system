@@ -8,7 +8,7 @@
         {{-- Logo & Title --}}
         <div class="auth-logo">
             <img src="{{ asset('images/philcst_logo.png') }}" alt="PHILCST Logo">
-            <h1>Template Generator and Performance Evaluation</h1>
+            <h1>OJT Monitoring and Evaluation</h1>
         </div>
 
         @if (session('status'))
@@ -18,7 +18,7 @@
         @endif
 
         {{-- Login Form --}}
-        <form class="auth-form" method="POST" action="{{ route('login') }}">
+        <form class="auth-form" method="POST" action="{{ route('login') }}" autocomplete="off">
             @csrf
 
             <div class="form-group">
@@ -31,6 +31,7 @@
                     placeholder="Enter your email address"
                     required
                     autofocus
+                    autocomplete="off"
                 >
                 @error('email')
                     <span class="form-error">{{ $message }}</span>
@@ -46,6 +47,7 @@
                     class="form-input {{ $errors->has('password') ? 'input-error' : '' }}"
                     placeholder="Enter your password"
                     required
+                    autocomplete="new-password"
                 >
                 @error('password')
                     <span class="form-error">{{ $message }}</span>

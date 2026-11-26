@@ -3,6 +3,17 @@
 @section('title', 'Create Account')
 
 @section('content')
+<style>
+@keyframes spin-anim {
+    from { transform: rotate(0deg); }
+    to { transform: rotate(360deg); }
+}
+.spin-icon {
+    animation: spin-anim 0.8s linear infinite;
+    display: block;
+}
+</style>
+
 <div class="auth-wrapper">
     <div class="auth-card register-card">
         {{-- Logo & Title --}}
@@ -25,6 +36,43 @@
         {{-- Registration Form --}}
         <form class="auth-form" method="POST" action="{{ route('register') }}">
             @csrf
+
+            {{-- Student Number & Course Selection --}}
+            <div class="form-grid" style="margin-bottom: 14px;">
+                <div class="form-group">
+                    <label class="form-label" for="reg-student-number">Student Number <span class="required">*</span></label>
+                    <input type="text" id="reg-student-number" name="student_number" class="form-input {{ $errors->has('student_number') ? 'input-error' : '' }}" placeholder="Enter student number (e.g. 00039269)" value="{{ old('student_number') }}" required autocomplete="off">
+                    @error('student_number') <span class="form-error">{{ $message }}</span> @enderror
+                </div>
+                <div class="form-group">
+                    <label class="form-label" for="reg-course">
+                        Course <span class="required">*</span>
+                    </label>
+                    <select id="reg-course" name="course" class="form-select {{ $errors->has('course') ? 'input-error' : '' }}" required>
+                        <option value="">Select your course</option>
+                        <option value="BSCS" {{ old('course') === 'BSCS' || old('course') === 'CS' ? 'selected' : '' }}>BS Computer Science (BSCS)</option>
+                        <option value="BSIT" {{ old('course') === 'BSIT' || old('course') === 'IT' ? 'selected' : '' }}>BS Information Technology (BSIT)</option>
+                    </select>
+                    @error('course') <span class="form-error">{{ $message }}</span> @enderror
+                </div>
+            </div>
+
+            {{-- Automatic Hours Notification Pill --}}
+            <div id="course-hours-hint" style="margin-bottom: 14px; padding: 8px 12px; border-radius: 8px; font-size: 0.82rem; display: {{ old('course') ? 'flex' : 'none' }}; align-items: center; justify-content: space-between; background: rgba(124, 58, 237, 0.08); border: 1px solid rgba(124, 58, 237, 0.18); color: var(--purple-800, #5b21b6);">
+                <div style="display: flex; align-items: center; gap: 6px;">
+                    <svg width="15" height="15" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
+                    <span>Required OJT Hours:</span>
+                </div>
+                <strong id="course-hours-value" style="font-size: 0.88rem; color: var(--purple-900, #4c1d95);">
+                    @if(old('course') === 'BSCS' || old('course') === 'CS')
+                        240 Hours
+                    @elseif(old('course') === 'BSIT' || old('course') === 'IT')
+                        720 Hours
+                    @else
+                        —
+                    @endif
+                </strong>
+            </div>
 
             {{-- Name Row 1: First + Middle --}}
             <div class="form-grid" style="margin-bottom: 14px;">
@@ -63,7 +111,7 @@
             {{-- Email --}}
             <div class="form-group" style="margin-bottom: 14px;">
                 <label class="form-label" for="reg-email">Gmail Address <span class="required">*</span></label>
-                <input type="email" id="reg-email" name="email" class="form-input {{ $errors->has('email') ? 'input-error' : '' }}" placeholder="Enter your email address" value="{{ old('email') }}" required autocomplete="email">
+                <input type="email" id="reg-email" name="email" class="form-input {{ $errors->has('email') ? 'input-error' : '' }}" placeholder="Enter your gmail address" value="{{ old('email') }}" required autocomplete="email">
                 @error('email') <span class="form-error">{{ $message }}</span> @enderror
             </div>
 
@@ -83,7 +131,7 @@
             <div class="form-actions" style="justify-content: center;">
                 <button type="submit" class="btn btn-primary btn-lg" id="btn-register" style="width:100%;">
                     <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M18 9v3m0 0v3m0-3h3m-3 0h-3m-2-5a4 4 0 11-8 0 4 4 0 018 0zM3 20a6 6 0 0112 0v1H3v-1z"/></svg>
-                    Create Account
+                    Continue to Email Verification
                 </button>
             </div>
         </form>
@@ -101,12 +149,36 @@ document.addEventListener('DOMContentLoaded', function() {
     const nameRegex = /^[a-zA-Z\s\-']*$/;
     const suffixRegex = /^[a-zA-Z.]*$/;
 
+    const courseSelect = document.getElementById('reg-course');
+    const courseHoursHint = document.getElementById('course-hours-hint');
+    const courseHoursValue = document.getElementById('course-hours-value');
+
     const fnameInput = document.getElementById('reg-fname');
     const mnameInput = document.getElementById('reg-mname');
     const lnameInput = document.getElementById('reg-lname');
     const suffixSelect = document.getElementById('reg-suffix');
 
-    // Create error elements for each field
+    function updateCourseUI(course) {
+        if (!courseSelect || !courseHoursHint || !courseHoursValue) return;
+        if (course === 'BSCS' || course === 'CS') {
+            courseHoursValue.textContent = '240 Hours';
+            courseHoursHint.style.display = 'flex';
+        } else if (course === 'BSIT' || course === 'IT') {
+            courseHoursValue.textContent = '720 Hours';
+            courseHoursHint.style.display = 'flex';
+        } else {
+            courseHoursHint.style.display = 'none';
+        }
+    }
+
+    // Manual course change listener
+    if (courseSelect) {
+        courseSelect.addEventListener('change', function() {
+            updateCourseUI(this.value);
+        });
+    }
+
+    // Name validations
     function initializeErrorElement(input, fieldName) {
         const container = input.closest('.form-group');
         let errorEl = container.querySelector('.form-error');
@@ -136,6 +208,7 @@ document.addEventListener('DOMContentLoaded', function() {
     }
 
     fnameInput.addEventListener('input', function() {
+        this.dataset.autofilled = 'false';
         validateNameField(this, fnameError, nameRegex);
     });
 
@@ -144,6 +217,7 @@ document.addEventListener('DOMContentLoaded', function() {
     });
 
     lnameInput.addEventListener('input', function() {
+        this.dataset.autofilled = 'false';
         validateNameField(this, lnameError, nameRegex);
     });
 

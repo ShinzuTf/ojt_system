@@ -13,6 +13,8 @@ return Application::configure(basePath: dirname(__DIR__))
     ->withMiddleware(function (Middleware $middleware): void {
         $middleware->alias([
             'coordinator' => \App\Http\Middleware\CoordinatorMiddleware::class,
+            'role' => \App\Http\Middleware\EnsureUserRole::class,
+            'readonly' => \App\Http\Middleware\ReadOnlyMode::class,
         ]);
     })
     ->withExceptions(function (Exceptions $exceptions): void {

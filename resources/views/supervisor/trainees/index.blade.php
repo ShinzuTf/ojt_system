@@ -17,14 +17,14 @@
 {{-- Search & Filter --}}
 <div class="card" style="margin-bottom:22px;">
     <div class="card-body" style="padding:18px 24px;">
-        <form method="GET" action="{{ route('supervisor.trainees') }}" style="display:grid; grid-template-columns: 1fr auto; gap:12px;">
+            <form method="GET" action="{{ route('supervisor.trainees.index') }}" style="display:grid; grid-template-columns: 1fr auto; gap:12px;" data-auto-submit="true">
             <div style="display:flex; gap:12px;">
                 <input type="text" name="search" placeholder="Search trainee..." value="{{ request('search') }}" 
                     style="flex:1; padding:10px 14px; border:1px solid var(--gray-200); border-radius:6px; font-size:0.9rem;">
             </div>
             <button type="submit" class="btn btn-primary">Search</button>
             @if(request('search'))
-                <a href="{{ route('supervisor.trainees') }}" class="btn btn-ghost">Clear</a>
+                <a href="{{ route('supervisor.trainees.index') }}" class="btn btn-ghost">Clear</a>
             @endif
         </form>
     </div>
@@ -85,7 +85,7 @@
         </div>
         @if($trainees->hasPages())
             <div style="padding:18px 24px; border-top:1px solid var(--gray-100); display:flex; justify-content:center;">
-                {{ $trainees->links() }}
+                {{ $trainees->links('pagination::bootstrap-5') }}
             </div>
         @endif
     </div>

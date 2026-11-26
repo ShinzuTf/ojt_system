@@ -17,7 +17,7 @@ class IssueController extends Controller
 
         if ($user->role === 'student') {
             $query->where('student_id', $user->id);
-        } elseif ($user->role === 'supervisor') {
+        } elseif ($user->role === 'coordinator') {
             $query->where('reported_by', $user->id);
         } elseif ($user->role === 'coordinator') {
             // Coordinator sees all or assigned issues
@@ -40,7 +40,7 @@ class IssueController extends Controller
     {
         $user = auth()->user();
 
-        if ($user->role !== 'supervisor') {
+        if (!in_array($user->role, ['coordinator', 'admin'], true)) {
             return response()->json(['error' => 'Only supervisors can report issues'], 403);
         }
 

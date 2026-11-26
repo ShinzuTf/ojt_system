@@ -89,6 +89,10 @@ class ActivityLogService
     {
         $user = Auth::user();
 
+        if (!$user) {
+            return null;
+        }
+
         return self::log(
             activity: 'user_logout',
             module: 'auth',
@@ -164,6 +168,53 @@ class ActivityLogService
                 'company_name' => $companyName,
             ],
             targetUserId: $coordinatorId
+        );
+    }
+
+    /**
+     * Log supervisor deactivation
+     */
+    public static function logSupervisorDeactivation(
+        int $supervisorId,
+        string $email,
+        string $companyName
+    ): ?ActivityLog {
+        return self::log(
+            activity: 'supervisor_deactivated',
+            module: 'admin',
+            action: 'delete',
+            description: "Supervisor account deactivated: {$email} ({$companyName})",
+            data: [
+                'supervisor_id' => $supervisorId,
+                'email' => $email,
+                'company_name' => $companyName,
+            ],
+            targetUserId: $supervisorId
+        );
+    }
+
+    /**
+     * Log supervisor creation
+     */
+    public static function logSupervisorCreation(
+        int $supervisorId,
+        string $email,
+        string $companyName,
+        array $additionalData = []
+    ): ?ActivityLog {
+        $data = array_merge([
+            'supervisor_id' => $supervisorId,
+            'email' => $email,
+            'company_name' => $companyName,
+        ], $additionalData);
+
+        return self::log(
+            activity: 'supervisor_created',
+            module: 'admin',
+            action: 'create',
+            description: "Supervisor account created: {$email} ({$companyName})",
+            data: $data,
+            targetUserId: $supervisorId
         );
     }
 
@@ -478,6 +529,178 @@ class ActivityLogService
                 'student_id' => $studentId,
                 'email' => $email,
             ],
+            targetUserId: $studentId
+        );
+    }
+
+    /**
+     * Log DTR clock-in/out submission by student
+     */
+    public static function logDtrSubmit(
+        int $dtrId,
+        int $studentId,
+        string $slot,     // 'am_in' | 'am_out' | 'pm_in' | 'pm_out'
+        string $date
+    ): ?ActivityLog {
+        $slotLabel = [
+            'am_in'  => 'AM Time In',
+            'am_out' => 'AM Time Out',
+            'pm_in'  => 'PM Time In',
+            'pm_out' => 'PM Time Out',
+        ][$slot] ?? $slot;
+
+        return self::log(
+            activity: 'dtr_submitted',
+            module: 'dtr',
+            action: 'submit',
+            description: "Student submitted DTR {$slotLabel} for {$date}",
+            data: ['dtr_id' => $dtrId, 'slot' => $slot, 'date' => $date],
+            targetUserId: $studentId
+        );
+    }
+
+    /**
+     * Log DTR slot approved by supervisor
+     */
+    public static function logDtrApproved(
+        int $dtrId,
+        int $studentId,
+        string $slot,
+        string $date
+    ): ?ActivityLog {
+        $slotLabel = [
+            'am_in'  => 'AM Time In',
+            'am_out' => 'AM Time Out',
+            'pm_in'  => 'PM Time In',
+            'pm_out' => 'PM Time Out',
+        ][$slot] ?? $slot;
+
+        return self::log(
+            activity: 'dtr_approved',
+            module: 'dtr',
+            action: 'approve',
+            description: "DTR {$slotLabel} approved for {$date}",
+            data: ['dtr_id' => $dtrId, 'slot' => $slot, 'date' => $date],
+            targetUserId: $studentId
+        );
+    }
+
+    /**
+     * Log DTR slot rejected by supervisor
+     */
+    public static function logDtrRejected(
+        int $dtrId,
+        int $studentId,
+        string $slot,
+        string $date
+    ): ?ActivityLog {
+        $slotLabel = [
+            'am_in'  => 'AM Time In',
+            'am_out' => 'AM Time Out',
+            'pm_in'  => 'PM Time In',
+            'pm_out' => 'PM Time Out',
+        ][$slot] ?? $slot;
+
+        return self::log(
+            activity: 'dtr_rejected',
+            module: 'dtr',
+            action: 'reject',
+            description: "DTR {$slotLabel} rejected for {$date}",
+            data: ['dtr_id' => $dtrId, 'slot' => $slot, 'date' => $date],
+            targetUserId: $studentId
+        );
+    }
+
+    /**
+     * Log progress report submitted by student
+     */
+    public static function logReportSubmitted(
+        int $reportId,
+        int $studentId,
+        string $reportType,
+        string $periodStart,
+        string $periodEnd
+    ): ?ActivityLog {
+        return self::log(
+            activity: 'report_submitted',
+            module: 'report',
+            action: 'submit',
+            description: "Student submitted {$reportType} report ({$periodStart} to {$periodEnd})",
+            data: ['report_id' => $reportId, 'report_type' => $reportType, 'period_start' => $periodStart, 'period_end' => $periodEnd],
+            targetUserId: $studentId
+        );
+    }
+
+    /**
+     * Log progress report approved by coordinator
+     */
+    public static function logReportApproved(
+        int $reportId,
+        int $studentId,
+        string $reportType
+    ): ?ActivityLog {
+        return self::log(
+            activity: 'report_approved',
+            module: 'report',
+            action: 'approve',
+            description: "Report approved: {$reportType}",
+            data: ['report_id' => $reportId, 'report_type' => $reportType],
+            targetUserId: $studentId
+        );
+    }
+
+    /**
+     * Log progress report rejected by coordinator
+     */
+    public static function logReportRejected(
+        int $reportId,
+        int $studentId,
+        string $reportType,
+        string $reason
+    ): ?ActivityLog {
+        return self::log(
+            activity: 'report_rejected',
+            module: 'report',
+            action: 'reject',
+            description: "Report rejected: {$reportType} — {$reason}",
+            data: ['report_id' => $reportId, 'report_type' => $reportType, 'reason' => $reason],
+            targetUserId: $studentId
+        );
+    }
+
+    /**
+     * Log issue reported by coordinator
+     */
+    public static function logIssueReported(
+        int $issueId,
+        int $studentId,
+        string $issueType
+    ): ?ActivityLog {
+        return self::log(
+            activity: 'issue_reported',
+            module: 'issue',
+            action: 'create',
+            description: "Issue reported: {$issueType}",
+            data: ['issue_id' => $issueId, 'issue_type' => $issueType],
+            targetUserId: $studentId
+        );
+    }
+
+    /**
+     * Log issue resolved by coordinator
+     */
+    public static function logIssueResolved(
+        int $issueId,
+        int $studentId,
+        string $issueType,
+        string $studentStatus
+    ): ?ActivityLog {
+        return self::log(
+            activity: 'issue_resolved',
+            module: 'issue',
+            action: 'resolve',
+            description: "Issue resolved: {$issueType} — student marked as {$studentStatus}",
+            data: ['issue_id' => $issueId, 'issue_type' => $issueType, 'student_status' => $studentStatus],
             targetUserId: $studentId
         );
     }

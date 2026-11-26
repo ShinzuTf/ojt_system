@@ -1,26 +1,30 @@
 @extends('layouts.app')
 
-@section('title', 'Edit Evaluation')
+@section('title', 'Edit Performance Evaluation')
 
 @section('breadcrumb')
     <a href="{{ route('supervisor.dashboard') }}">Dashboard</a>
     <span class="separator">/</span>
-    <a href="{{ route('supervisor.trainees') }}">Trainees</a>
+    <a href="{{ route('supervisor.trainees.index') }}">Trainees</a>
     <span class="separator">/</span>
     <a href="{{ route('supervisor.trainees.show', $evaluation->trainee_id) }}">{{ $evaluation->trainee->fname }}</a>
     <span class="separator">/</span>
-    <span class="current">Edit Evaluation</span>
+    <span class="current">Edit Performance Evaluation</span>
 @endsection
 
 @section('content')
-<div class="page-header">
-    <h1 class="page-title">Edit Performance Evaluation</h1>
-    <p class="page-subtitle">for {{ $evaluation->trainee->full_name }}</p>
+@php
+    $trainee = $evaluation->trainee;
+@endphp
+
+<div class="page-header text-center mb-4">
+    <h2 class="fw-bold mb-1" style="color:var(--primary-dark,#1e1b4b);">Evaluation Form On-the Job Training (OJT)</h2>
+    <p class="text-muted small mb-0">(To be filled-up by the Company Representative)</p>
 </div>
 
 @if($errors->any())
     <div style="background:var(--danger-light); color:var(--danger); padding:16px 20px; border-radius:8px; margin-bottom:22px; border-left:4px solid var(--danger);">
-        <div style="font-weight:600; margin-bottom:8px;">Validation Errors:</div>
+        <div style="font-weight:600; margin-bottom:8px;">Please correct the validation errors below:</div>
         <ul style="margin:0; padding-left:20px;">
             @foreach($errors->all() as $error)
                 <li>{{ $error }}</li>
@@ -29,193 +33,267 @@
     </div>
 @endif
 
-<form method="POST" action="{{ route('supervisor.evaluations.update', $evaluation->id) }}">
+<form method="POST" action="{{ route('supervisor.evaluations.update', $evaluation->id) }}" id="evaluationForm">
     @csrf
     @method('PUT')
-    <input type="hidden" name="trainee_id" value="{{ $evaluation->trainee_id }}">
+    <input type="hidden" name="trainee_id" value="{{ $trainee->id }}">
 
-    <div class="card" style="margin-bottom:22px;">
-        <div class="card-header">
-            <h2 class="card-title">Evaluation Information</h2>
-        </div>
-        <div class="card-body" style="padding:24px;">
-            <div style="margin-bottom:24px;">
-                <label style="display:block; font-weight:600; font-size:0.9rem; color:var(--gray-700); margin-bottom:8px;">
-                    Evaluation Date <span style="color:var(--danger);">*</span>
-                </label>
-                <input type="date" name="evaluation_date" 
-                    value="{{ $evaluation->evaluation_date->format('Y-m-d') }}"
-                    required max="{{ today()->format('Y-m-d') }}"
-                    style="width:100%; max-width:300px; padding:12px 14px; border:1px solid var(--gray-200); border-radius:6px; font-size:0.9rem;">
-                @error('evaluation_date')
-                    <span style="color:var(--danger); font-size:0.85rem; margin-top:4px; display:block;">{{ $message }}</span>
-                @enderror
+    {{-- Program & Trainee Metadata Block --}}
+    <div class="card mb-4 border shadow-sm">
+        <div class="card-body p-4">
+            <div class="row g-3 align-items-center mb-3">
+                <div class="col-md-3 font-weight-bold text-dark">
+                    <label class="form-label fw-bold mb-0">Program:</label>
+                </div>
+                <div class="col-md-9">
+                    <input type="text" name="program" class="form-control"
+                        value="{{ old('program', $evaluation->program ?? ($trainee->ojtInfo?->course ?? 'Bachelor of Science in Information Technology')) }}" required>
+                </div>
+            </div>
+
+            <div class="table-responsive border rounded">
+                <table class="table table-bordered mb-0 align-middle">
+                    <tbody>
+                        <tr>
+                            <th style="width: 25%; background:#f8fafc;" class="fw-bold text-secondary">Name of Trainee:</th>
+                            <td colspan="3" class="fw-bold text-dark fs-6">{{ $trainee->full_name }}</td>
+                        </tr>
+                        <tr>
+                            <th style="background:#f8fafc;" class="fw-bold text-secondary">Period of Apprenticeship:</th>
+                            <td colspan="3">
+                                <div class="d-flex align-items-center gap-2 flex-wrap">
+                                    <span class="text-muted fw-semibold">From:</span>
+                                    <input type="date" name="period_from" class="form-control d-inline-block" style="width: auto;"
+                                        value="{{ old('period_from', $evaluation->period_from ? $evaluation->period_from->format('Y-m-d') : '') }}">
+                                    <span class="text-muted fw-semibold ms-2">To:</span>
+                                    <input type="date" name="period_to" class="form-control d-inline-block" style="width: auto;"
+                                        value="{{ old('period_to', $evaluation->period_to ? $evaluation->period_to->format('Y-m-d') : '') }}">
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th style="background:#f8fafc;" class="fw-bold text-secondary">Total Hours Work:</th>
+                            <td colspan="3">
+                                <div class="d-flex align-items-center gap-2">
+                                    <input type="number" name="total_hours_work" class="form-control" style="width: 140px;"
+                                        value="{{ old('total_hours_work', $evaluation->total_hours_work ?? ($trainee->ojtInfo?->required_hours ?? 720)) }}" placeholder="e.g. 720">
+                                    <span class="text-muted fw-semibold">hrs.</span>
+                                </div>
+                            </td>
+                        </tr>
+                        <tr>
+                            <th style="background:#f8fafc;" class="fw-bold text-secondary">Name of Firm:</th>
+                            <td colspan="3" class="fw-semibold text-dark">{{ $trainee->ojtInfo?->company_name ?? ($supervisor->company_name ?? 'N/A') }}</td>
+                        </tr>
+                        <tr>
+                            <th style="background:#f8fafc;" class="fw-bold text-secondary">Address:</th>
+                            <td colspan="3" class="text-muted">{{ $trainee->ojtInfo?->company_address ?? 'N/A' }}</td>
+                        </tr>
+                        <tr>
+                            <th style="background:#f8fafc;" class="fw-bold text-secondary">Department / Division / Section:</th>
+                            <td colspan="3">
+                                <input type="text" name="department" class="form-control" placeholder="e.g. IT Department / Software Development"
+                                    value="{{ old('department', $evaluation->department ?? ($trainee->ojtInfo?->department ?? '')) }}">
+                            </td>
+                        </tr>
+                        <tr>
+                            <th style="background:#f8fafc;" class="fw-bold text-secondary">Evaluation Date:</th>
+                            <td colspan="3">
+                                <input type="date" name="evaluation_date" class="form-control" style="max-width: 220px;"
+                                    value="{{ old('evaluation_date', $evaluation->evaluation_date->format('Y-m-d')) }}" required>
+                            </td>
+                        </tr>
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
 
-    <div class="card" style="margin-bottom:22px;">
-        <div class="card-header">
-            <h2 class="card-title">Performance Feedback</h2>
-            <p class="text-small text-muted">Provide constructive feedback on the trainee's performance during their OJT</p>
+    {{-- Direction Notice --}}
+    <div class="alert alert-info border-start border-4 border-info shadow-sm mb-4">
+        <strong class="d-block mb-1 text-dark fs-6"><i class="bi bi-info-circle-fill me-1 text-info"></i> Direction:</strong>
+        Please evaluate our Student trainee according to your company's rules and regulation and job specifications and individual performance. Kindly write the specific grade for each item in percentage.
+    </div>
+
+    {{-- 12 Indicators Table --}}
+    <div class="card mb-4 border shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+            <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-journal-check me-2"></i> Performance Indicators</h5>
+            <span class="badge bg-light text-dark border px-3 py-2">Percentage System (0% - 100%)</span>
         </div>
-        <div class="card-body" style="padding:24px;">
-            <div style="margin-bottom:24px;">
-                <label style="display:block; font-weight:600; font-size:0.9rem; color:var(--gray-700); margin-bottom:8px;">
-                    Strengths <span style="color:var(--danger);">*</span>
-                </label>
-                <textarea name="strengths" rows="4" required minlength="10"
-                    placeholder="What specific strengths did the trainee demonstrate? (e.g., attention to detail, problem-solving skills, collaborative approach)..."
-                    style="width:100%; padding:12px 14px; border:1px solid var(--gray-200); border-radius:6px; font-size:0.9rem; font-family:inherit;">{{ $evaluation->strengths }}</textarea>
-                @error('strengths')
-                    <span style="color:var(--danger); font-size:0.85rem; margin-top:4px; display:block;">{{ $message }}</span>
-                @enderror
-            </div>
+        <div class="card-body p-0">
+            <div class="table-responsive">
+                <table class="table table-bordered table-hover align-middle mb-0" id="indicatorsTable">
+                    <thead style="background:#f1f5f9;">
+                        <tr>
+                            <th style="width: 50px;" class="text-center">#</th>
+                            <th>Indicators</th>
+                            <th style="width: 170px;" class="text-center">Grade (Percentage)</th>
+                            <th style="width: 220px;">Remarks</th>
+                        </tr>
+                    </thead>
+                    <tbody>
+                        @php
+                            $indicators = \App\Models\Evaluation::getIndicatorsList();
+                            $existingScores = is_array($evaluation->indicator_scores) ? $evaluation->indicator_scores : [];
+                        @endphp
 
-            <div style="margin-bottom:24px;">
-                <label style="display:block; font-weight:600; font-size:0.9rem; color:var(--gray-700); margin-bottom:8px;">
-                    Areas for Improvement <span style="color:var(--danger);">*</span>
-                </label>
-                <textarea name="areas_for_improvement" rows="4" required minlength="10"
-                    placeholder="What areas should the trainee improve on? (e.g., time management, technical knowledge, communication skills)..."
-                    style="width:100%; padding:12px 14px; border:1px solid var(--gray-200); border-radius:6px; font-size:0.9rem; font-family:inherit;">{{ $evaluation->areas_for_improvement }}</textarea>
-                @error('areas_for_improvement')
-                    <span style="color:var(--danger); font-size:0.85rem; margin-top:4px; display:block;">{{ $message }}</span>
-                @enderror
-            </div>
-
-            <div style="margin-bottom:24px;">
-                <label style="display:block; font-weight:600; font-size:0.9rem; color:var(--gray-700); margin-bottom:8px;">
-                    Skills to Develop <span style="color:var(--danger);">*</span>
-                </label>
-                <textarea name="skills_to_develop" rows="4" required minlength="10"
-                    placeholder="What specific skills should the trainee focus on developing? (e.g., advanced programming, leadership, client interaction)..."
-                    style="width:100%; padding:12px 14px; border:1px solid var(--gray-200); border-radius:6px; font-size:0.9rem; font-family:inherit;">{{ $evaluation->skills_to_develop }}</textarea>
-                @error('skills_to_develop')
-                    <span style="color:var(--danger); font-size:0.85rem; margin-top:4px; display:block;">{{ $message }}</span>
-                @enderror
-            </div>
-
-            <div style="margin-bottom:24px;">
-                <label style="display:block; font-weight:600; font-size:0.9rem; color:var(--gray-700); margin-bottom:8px;">
-                    Overall Comments
-                </label>
-                <textarea name="overall_comments" rows="3" maxlength="1500"
-                    placeholder="Any additional comments or observations (optional)..."
-                    style="width:100%; padding:12px 14px; border:1px solid var(--gray-200); border-radius:6px; font-size:0.9rem; font-family:inherit;">{{ $evaluation->overall_comments }}</textarea>
-                @error('overall_comments')
-                    <span style="color:var(--danger); font-size:0.85rem; margin-top:4px; display:block;">{{ $message }}</span>
-                @enderror
+                        @foreach($indicators as $num => $ind)
+                            @php
+                                $val = old("indicator_{$num}", $existingScores[$num] ?? $existingScores[(string)$num] ?? 85);
+                            @endphp
+                            <tr>
+                                <td class="text-center fw-bold text-secondary">{{ $num }}</td>
+                                <td>
+                                    <strong class="text-dark d-block mb-1">{{ $ind['title'] }}:</strong>
+                                    <span class="text-muted small">{{ $ind['description'] }}</span>
+                                </td>
+                                <td class="text-center">
+                                    <div class="input-group input-group-sm mx-auto" style="max-width: 130px;">
+                                        <input type="number" step="0.1" min="0" max="100" name="indicator_{{ $num }}" 
+                                            class="form-control text-center fw-bold indicator-input"
+                                            value="{{ $val }}" required oninput="calculateEvaluationGrade()">
+                                        <span class="input-group-text fw-bold">%</span>
+                                    </div>
+                                </td>
+                                <td>
+                                    <input type="text" name="indicator_remarks_{{ $num }}" class="form-control form-control-sm" placeholder="Optional remark">
+                                </td>
+                            </tr>
+                        @endforeach
+                    </tbody>
+                </table>
             </div>
         </div>
     </div>
 
-    <div class="card" style="margin-bottom:22px;">
-        <div class="card-header">
-            <h2 class="card-title">Performance Ratings</h2>
-            <p class="text-small text-muted">Rate the trainee on a scale of 1 (Needs Improvement) to 5 (Excellent)</p>
-        </div>
-        <div class="card-body" style="padding:24px;">
-            <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(250px, 1fr)); gap:24px;">
-                {{-- Technical Skills Rating --}}
-                <div>
-                    <label style="display:block; font-weight:600; font-size:0.9rem; color:var(--gray-700); margin-bottom:12px;">
-                        Technical Skills <span style="color:var(--danger);">*</span>
-                    </label>
-                    <div style="display:flex; gap:10px; align-items:center;">
-                        @for($i = 1; $i <= 5; $i++)
-                            <input type="radio" id="technical_{{ $i }}" name="technical_skills_rating" value="{{ $i }}"
-                                {{ $evaluation->technical_skills_rating == $i ? 'checked' : '' }}
-                                required style="cursor:pointer;">
-                            <label for="technical_{{ $i }}" style="cursor:pointer; font-weight:600; color:var(--gray-600); margin:0;">{{ $i }}</label>
-                        @endfor
+    {{-- Computed Average Percentage & Adjectival Rating --}}
+    <div class="card mb-4 border shadow-sm bg-light">
+        <div class="card-body p-4">
+            <div class="row align-items-center g-3">
+                <div class="col-md-6">
+                    <div class="d-flex justify-content-between align-items-center p-3 bg-white border rounded shadow-sm">
+                        <div>
+                            <span class="text-muted fw-bold d-block small text-uppercase">Average Percentage</span>
+                            <h3 class="fw-extrabold text-primary mb-0" id="displayAvgPct">{{ number_format($evaluation->average_percentage ?? 0, 2) }}%</h3>
+                        </div>
+                        <i class="bi bi-calculator fs-1 text-primary opacity-50"></i>
                     </div>
-                    @error('technical_skills_rating')
-                        <span style="color:var(--danger); font-size:0.85rem; margin-top:4px; display:block;">{{ $message }}</span>
-                    @enderror
                 </div>
-
-                {{-- Communication Rating --}}
-                <div>
-                    <label style="display:block; font-weight:600; font-size:0.9rem; color:var(--gray-700); margin-bottom:12px;">
-                        Communication <span style="color:var(--danger);">*</span>
-                    </label>
-                    <div style="display:flex; gap:10px; align-items:center;">
-                        @for($i = 1; $i <= 5; $i++)
-                            <input type="radio" id="communication_{{ $i }}" name="communication_rating" value="{{ $i }}"
-                                {{ $evaluation->communication_rating == $i ? 'checked' : '' }}
-                                required style="cursor:pointer;">
-                            <label for="communication_{{ $i }}" style="cursor:pointer; font-weight:600; color:var(--gray-600); margin:0;">{{ $i }}</label>
-                        @endfor
+                <div class="col-md-6">
+                    <div class="d-flex justify-content-between align-items-center p-3 bg-white border rounded shadow-sm">
+                        <div>
+                            <span class="text-muted fw-bold d-block small text-uppercase">Adjectival Rating</span>
+                            <h3 class="fw-extrabold text-success mb-0" id="displayAdjectival">{{ $evaluation->computed_adjectival_rating }}</h3>
+                            <small class="text-muted">(Refer to rating interpretation below)</small>
+                        </div>
+                        <i class="bi bi-award fs-1 text-success opacity-50"></i>
                     </div>
-                    @error('communication_rating')
-                        <span style="color:var(--danger); font-size:0.85rem; margin-top:4px; display:block;">{{ $message }}</span>
-                    @enderror
-                </div>
-
-                {{-- Teamwork Rating --}}
-                <div>
-                    <label style="display:block; font-weight:600; font-size:0.9rem; color:var(--gray-700); margin-bottom:12px;">
-                        Teamwork <span style="color:var(--danger);">*</span>
-                    </label>
-                    <div style="display:flex; gap:10px; align-items:center;">
-                        @for($i = 1; $i <= 5; $i++)
-                            <input type="radio" id="teamwork_{{ $i }}" name="teamwork_rating" value="{{ $i }}"
-                                {{ $evaluation->teamwork_rating == $i ? 'checked' : '' }}
-                                required style="cursor:pointer;">
-                            <label for="teamwork_{{ $i }}" style="cursor:pointer; font-weight:600; color:var(--gray-600); margin:0;">{{ $i }}</label>
-                        @endfor
-                    </div>
-                    @error('teamwork_rating')
-                        <span style="color:var(--danger); font-size:0.85rem; margin-top:4px; display:block;">{{ $message }}</span>
-                    @enderror
-                </div>
-
-                {{-- Professionalism Rating --}}
-                <div>
-                    <label style="display:block; font-weight:600; font-size:0.9rem; color:var(--gray-700); margin-bottom:12px;">
-                        Professionalism <span style="color:var(--danger);">*</span>
-                    </label>
-                    <div style="display:flex; gap:10px; align-items:center;">
-                        @for($i = 1; $i <= 5; $i++)
-                            <input type="radio" id="professionalism_{{ $i }}" name="professionalism_rating" value="{{ $i }}"
-                                {{ $evaluation->professionalism_rating == $i ? 'checked' : '' }}
-                                required style="cursor:pointer;">
-                            <label for="professionalism_{{ $i }}" style="cursor:pointer; font-weight:600; color:var(--gray-600); margin:0;">{{ $i }}</label>
-                        @endfor
-                    </div>
-                    @error('professionalism_rating')
-                        <span style="color:var(--danger); font-size:0.85rem; margin-top:4px; display:block;">{{ $message }}</span>
-                    @enderror
-                </div>
-
-                {{-- Initiative Rating --}}
-                <div>
-                    <label style="display:block; font-weight:600; font-size:0.9rem; color:var(--gray-700); margin-bottom:12px;">
-                        Initiative & Proactivity <span style="color:var(--danger);">*</span>
-                    </label>
-                    <div style="display:flex; gap:10px; align-items:center;">
-                        @for($i = 1; $i <= 5; $i++)
-                            <input type="radio" id="initiative_{{ $i }}" name="initiative_rating" value="{{ $i }}"
-                                {{ $evaluation->initiative_rating == $i ? 'checked' : '' }}
-                                required style="cursor:pointer;">
-                            <label for="initiative_{{ $i }}" style="cursor:pointer; font-weight:600; color:var(--gray-600); margin:0;">{{ $i }}</label>
-                        @endfor
-                    </div>
-                    @error('initiative_rating')
-                        <span style="color:var(--danger); font-size:0.85rem; margin-top:4px; display:block;">{{ $message }}</span>
-                    @enderror
                 </div>
             </div>
         </div>
     </div>
 
-    <div style="display:flex; gap:12px; justify-content:flex-end;">
-        <a href="{{ route('supervisor.trainees.show', $evaluation->trainee_id) }}" class="btn btn-ghost">Cancel</a>
-        <button type="submit" class="btn btn-primary">
-            Update Evaluation
+    {{-- General Remarks & Signatures Section --}}
+    <div class="card mb-4 border shadow-sm">
+        <div class="card-header bg-white py-3 border-bottom">
+            <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-pencil-square me-2"></i> General Remarks & Approvals</h5>
+        </div>
+        <div class="card-body p-4">
+            <div class="mb-4">
+                <label class="form-label fw-bold">Overall Remarks:</label>
+                <textarea name="remarks" rows="3" class="form-control" placeholder="Enter specific observations, overall performance verdict or comments...">{{ old('remarks', $evaluation->remarks ?? '') }}</textarea>
+            </div>
+
+            <div class="row g-4 mt-2">
+                <div class="col-md-6 border-end">
+                    <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">Evaluated by (Company Representative):</h6>
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small fw-semibold">Supervisor Name:</label>
+                        <input type="text" class="form-control bg-light" value="{{ $supervisor->full_name }}" readonly>
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small fw-semibold">Designation / Position:</label>
+                        <input type="text" name="supervisor_designation" class="form-control" placeholder="e.g. Senior IT Manager / OJT Supervisor"
+                            value="{{ old('supervisor_designation', $evaluation->supervisor_designation ?? ($supervisor->job_title ?? 'Supervisor')) }}">
+                    </div>
+                </div>
+
+                <div class="col-md-6">
+                    <h6 class="fw-bold text-dark border-bottom pb-2 mb-3">Approved (Head of Office):</h6>
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small fw-semibold">Head of Office Name:</label>
+                        <input type="text" name="head_of_office_name" class="form-control" placeholder="e.g. Engr. Juan Cruz"
+                            value="{{ old('head_of_office_name', $evaluation->head_of_office_name ?? '') }}">
+                    </div>
+                    <div class="mb-3">
+                        <label class="form-label text-secondary small fw-semibold">Head of Office Position:</label>
+                        <input type="text" name="head_of_office_position" class="form-control" placeholder="e.g. Managing Director / Vice President"
+                            value="{{ old('head_of_office_position', $evaluation->head_of_office_position ?? 'Department Head') }}">
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    {{-- Scale Key Box --}}
+    <div class="card mb-4 border shadow-sm">
+        <div class="card-body p-3 bg-light">
+            <strong class="d-block text-secondary small fw-bold mb-2">Rating Interpretation Guide:</strong>
+            <div class="d-flex flex-wrap gap-3 small text-dark">
+                <span><strong>95 & above</strong> – Excellent</span>
+                <span><strong>88 – 94</strong> – Outstanding</span>
+                <span><strong>82 – 87</strong> – Very Satisfactory</span>
+                <span><strong>76 – 81</strong> – Satisfactory</span>
+                <span><strong>70 – 75</strong> – Unsatisfactory</span>
+            </div>
+        </div>
+    </div>
+
+    {{-- Action Buttons --}}
+    <div class="d-flex justify-content-end gap-3 mb-5">
+        <a href="{{ route('supervisor.trainees.show', $trainee->id) }}" class="btn btn-secondary px-4 py-2">
+            Cancel
+        </a>
+        <button type="submit" class="btn btn-primary px-5 py-2 fw-semibold">
+            <i class="bi bi-check-circle me-1"></i> Update Evaluation
         </button>
     </div>
 </form>
 
+<script>
+    function calculateEvaluationGrade() {
+        const inputs = document.querySelectorAll('.indicator-input');
+        let total = 0;
+        let count = 0;
+
+        inputs.forEach(input => {
+            const val = parseFloat(input.value);
+            if (!isNaN(val)) {
+                total += val;
+                count++;
+            }
+        });
+
+        if (count > 0) {
+            const avg = total / count;
+            document.getElementById('displayAvgPct').innerText = avg.toFixed(2) + '%';
+            
+            let adjectival = 'Unsatisfactory';
+            if (avg >= 95) adjectival = 'Excellent';
+            else if (avg >= 88) adjectival = 'Outstanding';
+            else if (avg >= 82) adjectival = 'Very Satisfactory';
+            else if (avg >= 76) adjectival = 'Satisfactory';
+
+            const adjEl = document.getElementById('displayAdjectival');
+            adjEl.innerText = adjectival;
+            
+            if (avg >= 88) adjEl.className = 'fw-extrabold text-success mb-0';
+            else if (avg >= 76) adjEl.className = 'fw-extrabold text-primary mb-0';
+            else adjEl.className = 'fw-extrabold text-danger mb-0';
+        }
+    }
+
+    document.addEventListener('DOMContentLoaded', calculateEvaluationGrade);
+</script>
 @endsection

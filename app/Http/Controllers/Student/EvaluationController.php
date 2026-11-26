@@ -14,14 +14,19 @@ class EvaluationController extends Controller
     {
         $student = auth()->user();
 
-        $evaluations = Evaluation::where('trainee_id', $student->id)
+        // Only show Company/Supervisor evaluations (exclude Admin interview/softbound evaluations)
+        $allEvaluations = Evaluation::where('trainee_id', $student->id)
             ->with('supervisor')
             ->latest('evaluation_date')
-            ->paginate(15);
+            ->get()
+            ->filter(fn($eval) => $eval->isCompanyEvaluation())
+            ->values();
 
-        // Calculate statistics - dynamically from all evaluations
-        $allEvaluations = Evaluation::where('trainee_id', $student->id)->get();
-        
+        if ($allEvaluations->isEmpty()) {
+            return redirect()->route('student.dashboard');
+        }
+
+        // Calculate statistics - dynamically from company evaluations
         $stats = [
             'total_evaluations' => $allEvaluations->count(),
             'avg_technical_skills' => $allEvaluations->whereNotNull('technical_skills_rating')->avg('technical_skills_rating'),
@@ -31,6 +36,29 @@ class EvaluationController extends Controller
             'avg_initiative' => $allEvaluations->whereNotNull('initiative_rating')->avg('initiative_rating'),
         ];
 
-        return view('student.evaluations.index', compact('evaluations', 'stats', 'student'));
+        return view('student.evaluations.index', [
+            'evaluations' => $allEvaluations,
+            'stats' => $stats,
+            'student' => $student,
+        ]);
+    }
+
+    /**
+     * Show the official printable Evaluation Form for the student's own company evaluation.
+     */
+    public function show(Evaluation $evaluation)
+    {
+        // Students may only view/print their OWN company evaluation
+        if ((int) $evaluation->trainee_id !== (int) auth()->id()) {
+            abort(403);
+        }
+
+        $evaluation->load(['trainee.ojtInfo', 'supervisor']);
+
+        if (!$evaluation->isCompanyEvaluation()) {
+            abort(404);
+        }
+
+        return view('school-coordinator.evaluations.show', compact('evaluation'));
     }
 }

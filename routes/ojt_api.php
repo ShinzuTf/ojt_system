@@ -70,12 +70,6 @@ Route::middleware(['auth:sanctum'])->group(function () {
         Route::get('/{placement}', [OjtPlacementController::class, 'show']);
         Route::get('/{placement}/progress', [OjtPlacementController::class, 'progress']);
         
-        // Certification routes
-        Route::get('/{placement}/certifications', [OjtPlacementController::class, 'certifications']);
-        Route::post('/{placement}/certifications', [OjtPlacementController::class, 'createCertification'])->middleware('role:supervisor');
-        Route::patch('/certifications/{certification}/verify', [OjtPlacementController::class, 'verifyCertification'])->middleware('role:coordinator');
-        Route::patch('/certifications/{certification}/approve', [OjtPlacementController::class, 'approveCertification'])->middleware('role:coordinator');
-        
         // Completion routes
         Route::get('/{placement}/completion', [OjtPlacementController::class, 'completionRecord']);
         Route::post('/{placement}/mark-completed', [OjtPlacementController::class, 'markCompleted'])->middleware('role:coordinator');

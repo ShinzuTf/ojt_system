@@ -129,24 +129,13 @@
                         <div class="form-group mb-3">
                             <label for="start_date" class="form-label">Start Date <span class="text-danger">*</span></label>
                             <input type="date" class="form-control @error('start_date') is-invalid @enderror" 
-                                   id="start_date" name="start_date" value="{{ old('start_date') }}" required onchange="calculateEndDate()">
+                                   id="start_date" name="start_date" value="{{ old('start_date') }}" required>
                             @error('start_date')
                                 <span class="invalid-feedback">{{ $message }}</span>
                             @enderror
                         </div>
                     </div>
 
-                    <div class="col-md-6">
-                        <div class="form-group mb-3">
-                            <label for="end_date" class="form-label">End Date <span class="text-danger">*</span> (Auto-calculated)</label>
-                            <input type="date" class="form-control @error('end_date') is-invalid @enderror" 
-                                   id="end_date" name="end_date" value="{{ old('end_date') }}" required readonly style="background-color: #f5f5f5;">
-                            @error('end_date')
-                                <span class="invalid-feedback">{{ $message }}</span>
-                            @enderror
-                            <small class="form-text text-muted">Automatically calculated excluding Sundays and holidays</small>
-                        </div>
-                    </div>
                 </div>
 
                 <div class="row">
@@ -197,59 +186,12 @@ function toggleCompanyInput() {
     }
 }
 
-// Initialize on page load
-document.addEventListener('DOMContentLoaded', function() {
-    const companyOption = document.querySelector('input[name="company_option"]:checked').value;
-    if (companyOption === 'input') {
-        toggleCompanyInput();
-    }
-    
-    // Calculate end date if start_date has value
-    if (document.getElementById('start_date').value) {
-        calculateEndDate();
-    }
-});
-
-// Holidays list (excluding Sundays)
-const holidays = {!! json_encode(config('holidays')) !!};
-
-function calculateEndDate() {
-    const startDateInput = document.getElementById('start_date');
-    const endDateInput = document.getElementById('end_date');
-    
-    if (!startDateInput.value) {
-        endDateInput.value = '';
-        return;
-    }
-    
-    let currentDate = new Date(startDateInput.value);
-    let workingDays = 0;
-    const requiredDays = 90; // 720 hours / 8 hours per day = 90 days (approximation for work days)
-    
-    while (workingDays < requiredDays) {
-        currentDate.setDate(currentDate.getDate() + 1);
-        
-        // Check if it's a Sunday (0 = Sunday)
-        if (currentDate.getDay() === 0) {
-            continue;
+    // Initialize on page load
+    document.addEventListener('DOMContentLoaded', function() {
+        const companyOption = document.querySelector('input[name="company_option"]:checked').value;
+        if (companyOption === 'input') {
+            toggleCompanyInput();
         }
-        
-        // Format date as YYYY-MM-DD to check against holidays
-        const dateStr = currentDate.toISOString().split('T')[0];
-        
-        // Check if it's a holiday
-        if (holidays[dateStr]) {
-            continue;
-        }
-        
-        workingDays++;
-    }
-    
-    // Format the end date as YYYY-MM-DD
-    const year = currentDate.getFullYear();
-    const month = String(currentDate.getMonth() + 1).padStart(2, '0');
-    const day = String(currentDate.getDate()).padStart(2, '0');
-    endDateInput.value = `${year}-${month}-${day}`;
-}
+    });
 </script>
 @endsection

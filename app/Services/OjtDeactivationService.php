@@ -11,57 +11,80 @@ use Illuminate\Support\Facades\Log;
 class OjtDeactivationService
 {
     /**
-     * End of semester deactivation and archival
-     * 
-     * Deactivates all active student OJT accounts and archives their OJT records.
-     * Called at the end of each OJT semester.
-     * 
-     * @param int|null $adminId The admin user ID performing the deactivation
+     * End of semester archival.
+     *
+     * Archives ONLY students who have COMPLETED their OJT:
+     *   - rendered_hours >= required_hours, AND
+     *   - at least one approved evaluation exists.
+     *
+     * Incomplete students remain active (they stay on the Trainees page).
+     * No accounts are deactivated.
+     *
+     * @param int|null $adminId The admin user ID performing the action
      * @param string|null $notes Optional notes for archival
      * @return array Result with counts and status
      */
-    public static function deactivateAndArchiveOjtRecords(?int $adminId = null, ?string $notes = null): array
-    {
+    public static function deactivateAndArchiveOjtRecords(
+        ?int $adminId = null,
+        ?string $notes = null,
+        ?string $schoolYear = null,
+        ?string $semester = null
+    ): array {
         try {
             DB::beginTransaction();
 
-            $deactivatedCount = 0;
             $archivedCount = 0;
+            $skippedCount  = 0;
             $errors = [];
 
-            // Get all active student accounts with OJT info
+            // Get all active students with OJT info and their evaluations
             $activeStudents = User::where('role', 'student')
                 ->where('status', 'active')
-                ->with('ojtInfo')
+                ->with(['ojtInfo', 'evaluationsReceived'])
                 ->get();
 
             foreach ($activeStudents as $student) {
                 try {
-                    // Check if student has OJT info
-                    if ($student->ojtInfo) {
-                        // Archive the OJT record to past_ojt_records
-                        self::archiveOjtRecord($student, $adminId, $notes);
-                        $archivedCount++;
+                    $ojtInfo = $student->ojtInfo;
+
+                    // Skip students without OJT info
+                    if (!$ojtInfo) {
+                        $skippedCount++;
+                        continue;
                     }
 
-                    // Deactivate the student account
-                    $student->update(['status' => 'inactive']);
-                    $deactivatedCount++;
+                    $requiredHours  = (float) ($ojtInfo->required_hours ?? 0);
+                    $renderedHours  = (float) ($ojtInfo->rendered_hours ?? 0);
+                    $hoursComplete  = $requiredHours > 0 && $renderedHours >= $requiredHours;
+
+                    $hasApprovedEval = $student->evaluationsReceived
+                        ->where('status', 'approved')
+                        ->isNotEmpty();
+
+                    // Only archive fully completed students
+                    if (!$hoursComplete || !$hasApprovedEval) {
+                        $skippedCount++;
+                        continue;
+                    }
+
+                    // Archive the OJT record to past_ojt_records
+                    self::archiveOjtRecord($student, $adminId, $notes, $schoolYear, $semester);
+                    $archivedCount++;
 
                     // Log the activity
                     ActivityLogService::logOjtDeactivation(
                         $student->id,
                         $student->email,
-                        $student->ojtInfo?->company_name
+                        $ojtInfo->company_name
                     );
 
                 } catch (\Exception $e) {
                     $errors[] = [
-                        'student_id' => $student->id,
+                        'student_id'    => $student->id,
                         'student_email' => $student->email,
-                        'error' => $e->getMessage(),
+                        'error'         => $e->getMessage(),
                     ];
-                    Log::error('Error deactivating student: ' . $e->getMessage(), [
+                    Log::error('Error archiving student: ' . $e->getMessage(), [
                         'student_id' => $student->id,
                     ]);
                 }
@@ -69,26 +92,26 @@ class OjtDeactivationService
 
             DB::commit();
 
-            // Log the bulk operation
-            ActivityLogService::logBulkOjtDeactivation($deactivatedCount, $archivedCount, count($errors));
+            ActivityLogService::logBulkOjtDeactivation($archivedCount, $archivedCount, count($errors));
 
             return [
-                'success' => true,
-                'deactivated_count' => $deactivatedCount,
-                'archived_count' => $archivedCount,
-                'errors' => $errors,
-                'message' => "Successfully deactivated {$deactivatedCount} OJT accounts and archived {$archivedCount} records.",
+                'success'           => true,
+                'deactivated_count' => $archivedCount,
+                'archived_count'    => $archivedCount,
+                'skipped_count'     => $skippedCount,
+                'errors'            => $errors,
+                'message'           => "Archived {$archivedCount} completed student records. {$skippedCount} incomplete student(s) remain active.",
             ];
 
         } catch (\Exception $e) {
             DB::rollBack();
-            Log::error('OJT deactivation service error: ' . $e->getMessage());
+            Log::error('OJT archival service error: ' . $e->getMessage());
             return [
-                'success' => false,
-                'message' => 'Error during OJT deactivation: ' . $e->getMessage(),
+                'success'           => false,
+                'message'           => 'Error during OJT archival: ' . $e->getMessage(),
                 'deactivated_count' => 0,
-                'archived_count' => 0,
-                'errors' => [],
+                'archived_count'    => 0,
+                'errors'            => [],
             ];
         }
     }
@@ -99,10 +122,17 @@ class OjtDeactivationService
      * @param User $student
      * @param int|null $adminId
      * @param string|null $notes
+     * @param string|null $schoolYear
+     * @param string|null $semester
      * @return PastOjtRecord
      */
-    private static function archiveOjtRecord(User $student, ?int $adminId = null, ?string $notes = null): PastOjtRecord
-    {
+    private static function archiveOjtRecord(
+        User $student,
+        ?int $adminId = null,
+        ?string $notes = null,
+        ?string $schoolYear = null,
+        ?string $semester = null
+    ): PastOjtRecord {
         $ojtInfo = $student->ojtInfo;
 
         return PastOjtRecord::create([
@@ -110,6 +140,8 @@ class OjtDeactivationService
             'student_number' => $ojtInfo->student_number,
             'course' => $ojtInfo->course,
             'year_level' => $ojtInfo->year_level,
+            'school_year' => $schoolYear ?? $ojtInfo->school_year ?? '2025-2026',
+            'semester' => $semester ?? $ojtInfo->semester ?? '1st Semester',
             'company_name' => $ojtInfo->company_name,
             'company_email' => $ojtInfo->company_email,
             'company_address' => $ojtInfo->company_address,
@@ -121,7 +153,7 @@ class OjtDeactivationService
             'rendered_hours' => $ojtInfo->rendered_hours,
             'ojt_status' => $ojtInfo->ojt_status,
             'archived_by' => $adminId,
-            'archive_notes' => $notes ?? 'End of semester deactivation',
+            'archive_notes' => $notes ?? 'End of batch deactivation',
         ]);
     }
 

@@ -14,7 +14,7 @@
             <!-- Filters -->
             <div class="card shadow mb-4">
                 <div class="card-body">
-                    <form action="{{ route('issues.index') }}" method="GET" class="form-inline">
+                    <form action="{{ route('issues.index') }}" method="GET" class="form-inline" data-auto-submit="true">
                         <div class="form-group mr-3">
                             <label for="filterType" class="mr-2">Issue Type:</label>
                             <select id="filterType" name="issue_type" class="form-control">
@@ -113,7 +113,7 @@
             <!-- Pagination -->
             @if($issues->hasPages())
             <div class="d-flex justify-content-center mt-4">
-                {{ $issues->links() }}
+                {{ $issues->links('pagination::bootstrap-5') }}
             </div>
             @endif
         </div>

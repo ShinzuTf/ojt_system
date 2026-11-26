@@ -5,6 +5,7 @@ namespace App\Http\Controllers\Supervisor;
 use App\Http\Controllers\Controller;
 use App\Models\Evaluation;
 use App\Models\User;
+use App\Services\ActivityLogService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Carbon;
 
@@ -78,9 +79,13 @@ class EvaluationController extends Controller
             ->with('ojtInfo')
             ->firstOrFail();
 
-        // Verify that the trainee belongs to the supervisor's company
-        if (!$trainee->ojtInfo || $trainee->ojtInfo->company_email !== $supervisor->company_email) {
-            abort(403, 'You do not have permission to evaluate this trainee.');
+        $hasCompletedPlacement = $trainee->placements()
+            ->where('supervisor_id', $supervisor->id)
+            ->where('status', 'completed')
+            ->exists();
+
+        if (!$hasCompletedPlacement || !$trainee->ojtInfo || $trainee->ojtInfo->company_email !== $supervisor->company_email) {
+            abort(403, 'This trainee can only be evaluated after OJT completion.');
         }
 
         // Get today's evaluation if exists
@@ -113,23 +118,45 @@ class EvaluationController extends Controller
         $validated = $request->validate([
             'trainee_id' => 'required|exists:users,id',
             'evaluation_date' => 'required|date|before_or_equal:today',
-            'strengths' => 'required|string|min:10',
-            'areas_for_improvement' => 'required|string|min:10',
-            'skills_to_develop' => 'required|string|min:10',
+            'program' => 'nullable|string|max:255',
+            'period_from' => 'nullable|date',
+            'period_to' => 'nullable|date',
+            'total_hours_work' => 'nullable|numeric|min:0',
+            'department' => 'nullable|string|max:255',
+            'remarks' => 'nullable|string|max:2500',
+            'supervisor_designation' => 'nullable|string|max:255',
+            'head_of_office_name' => 'nullable|string|max:255',
+            'head_of_office_position' => 'nullable|string|max:255',
+            'strengths' => 'nullable|string',
+            'areas_for_improvement' => 'nullable|string',
+            'skills_to_develop' => 'nullable|string',
             'overall_comments' => 'nullable|string|max:1500',
-            'technical_skills_rating' => 'required|integer|min:1|max:5',
-            'communication_rating' => 'required|integer|min:1|max:5',
-            'teamwork_rating' => 'required|integer|min:1|max:5',
-            'professionalism_rating' => 'required|integer|min:1|max:5',
-            'initiative_rating' => 'required|integer|min:1|max:5',
+            
+            // Percentage indicators (1 to 12)
+            'indicator_1' => 'required|numeric|min:0|max:100',
+            'indicator_2' => 'required|numeric|min:0|max:100',
+            'indicator_3' => 'required|numeric|min:0|max:100',
+            'indicator_4' => 'required|numeric|min:0|max:100',
+            'indicator_5' => 'required|numeric|min:0|max:100',
+            'indicator_6' => 'required|numeric|min:0|max:100',
+            'indicator_7' => 'required|numeric|min:0|max:100',
+            'indicator_8' => 'required|numeric|min:0|max:100',
+            'indicator_9' => 'required|numeric|min:0|max:100',
+            'indicator_10' => 'required|numeric|min:0|max:100',
+            'indicator_11' => 'required|numeric|min:0|max:100',
+            'indicator_12' => 'required|numeric|min:0|max:100',
         ]);
 
         // Ensure trainee is a student
         $trainee = User::where('id', $validated['trainee_id'])
             ->where('role', 'student')
+            ->whereHas('placements', function ($query) use ($supervisor) {
+                $query->where('supervisor_id', $supervisor->id)
+                    ->where('status', 'completed');
+            })
             ->firstOrFail();
 
-        // Verify that the trainee belongs to the supervisor's company
+        // Verify that the trainee has a completed placement under this supervisor
         if (!$trainee->ojtInfo || $trainee->ojtInfo->company_email !== $supervisor->company_email) {
             abort(403, 'You do not have permission to evaluate this trainee.');
         }
@@ -146,15 +173,38 @@ class EvaluationController extends Controller
                 ->with('error', 'An approved evaluation already exists for this date.');
         }
 
+        $scores = [];
+        $sum = 0;
+        for ($i = 1; $i <= 12; $i++) {
+            $val = (float) $request->input("indicator_{$i}");
+            $scores[$i] = $val;
+            $sum += $val;
+        }
+
+        $avgPct = round($sum / 12, 2);
+        $adjectival = Evaluation::computeAdjectivalRating($avgPct);
+
+        $validated['indicator_scores'] = $scores;
+        $validated['average_percentage'] = $avgPct;
+        $validated['adjectival_rating'] = $adjectival;
+
+        // Legacy 1-5 compatibility ratings mapping
+        $validated['technical_skills_rating'] = (int) round(($scores[11] / 100) * 5); // Quality of work
+        $validated['communication_rating'] = (int) round(($scores[9] / 100) * 5); // Self-expression
+        $validated['teamwork_rating'] = (int) round(($scores[4] / 100) * 5); // Cooperation
+        $validated['professionalism_rating'] = (int) round(($scores[1] / 100) * 5); // Appearance
+        $validated['initiative_rating'] = (int) round(($scores[7] / 100) * 5); // Aptitude for learning
+
         $validated['supervisor_id'] = $supervisor->id;
         $validated['status'] = 'approved';
 
         if ($existing) {
             $existing->update($validated);
-            $evaluation = $existing;
+            ActivityLogService::logEvaluationUpdate($existing->id, $validated['trainee_id'], $scores);
             $message = 'Evaluation updated successfully.';
         } else {
-            $evaluation = Evaluation::create($validated);
+            $eval = Evaluation::create($validated);
+            ActivityLogService::logEvaluationCreation($eval->id, $validated['trainee_id'], $supervisor->id, $scores);
             $message = 'Evaluation created successfully.';
         }
 
@@ -217,18 +267,60 @@ class EvaluationController extends Controller
 
         $validated = $request->validate([
             'evaluation_date' => 'required|date|before_or_equal:today',
-            'strengths' => 'required|string|min:10',
-            'areas_for_improvement' => 'required|string|min:10',
-            'skills_to_develop' => 'required|string|min:10',
+            'program' => 'nullable|string|max:255',
+            'period_from' => 'nullable|date',
+            'period_to' => 'nullable|date',
+            'total_hours_work' => 'nullable|numeric|min:0',
+            'department' => 'nullable|string|max:255',
+            'remarks' => 'nullable|string|max:2500',
+            'supervisor_designation' => 'nullable|string|max:255',
+            'head_of_office_name' => 'nullable|string|max:255',
+            'head_of_office_position' => 'nullable|string|max:255',
+            'strengths' => 'nullable|string',
+            'areas_for_improvement' => 'nullable|string',
+            'skills_to_develop' => 'nullable|string',
             'overall_comments' => 'nullable|string|max:1500',
-            'technical_skills_rating' => 'required|integer|min:1|max:5',
-            'communication_rating' => 'required|integer|min:1|max:5',
-            'teamwork_rating' => 'required|integer|min:1|max:5',
-            'professionalism_rating' => 'required|integer|min:1|max:5',
-            'initiative_rating' => 'required|integer|min:1|max:5',
+            
+            // Percentage indicators (1 to 12)
+            'indicator_1' => 'required|numeric|min:0|max:100',
+            'indicator_2' => 'required|numeric|min:0|max:100',
+            'indicator_3' => 'required|numeric|min:0|max:100',
+            'indicator_4' => 'required|numeric|min:0|max:100',
+            'indicator_5' => 'required|numeric|min:0|max:100',
+            'indicator_6' => 'required|numeric|min:0|max:100',
+            'indicator_7' => 'required|numeric|min:0|max:100',
+            'indicator_8' => 'required|numeric|min:0|max:100',
+            'indicator_9' => 'required|numeric|min:0|max:100',
+            'indicator_10' => 'required|numeric|min:0|max:100',
+            'indicator_11' => 'required|numeric|min:0|max:100',
+            'indicator_12' => 'required|numeric|min:0|max:100',
         ]);
 
+        $scores = [];
+        $sum = 0;
+        for ($i = 1; $i <= 12; $i++) {
+            $val = (float) $request->input("indicator_{$i}");
+            $scores[$i] = $val;
+            $sum += $val;
+        }
+
+        $avgPct = round($sum / 12, 2);
+        $adjectival = Evaluation::computeAdjectivalRating($avgPct);
+
+        $validated['indicator_scores'] = $scores;
+        $validated['average_percentage'] = $avgPct;
+        $validated['adjectival_rating'] = $adjectival;
+
+        // Legacy 1-5 compatibility ratings mapping
+        $validated['technical_skills_rating'] = (int) round(($scores[11] / 100) * 5);
+        $validated['communication_rating'] = (int) round(($scores[9] / 100) * 5);
+        $validated['teamwork_rating'] = (int) round(($scores[4] / 100) * 5);
+        $validated['professionalism_rating'] = (int) round(($scores[1] / 100) * 5);
+        $validated['initiative_rating'] = (int) round(($scores[7] / 100) * 5);
+
         $evaluation->update($validated);
+
+        ActivityLogService::logEvaluationUpdate($evaluation->id, $evaluation->trainee_id, $scores);
 
         return redirect()
             ->route('supervisor.trainees.show', $evaluation->trainee_id)
@@ -255,6 +347,8 @@ class EvaluationController extends Controller
             'status' => 'approved',
             'approved_at' => now(),
         ]);
+
+        ActivityLogService::logEvaluationSubmission($evaluation->id, $evaluation->trainee_id, $supervisor->id);
 
         return redirect()
             ->back()

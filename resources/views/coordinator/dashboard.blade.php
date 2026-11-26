@@ -58,7 +58,7 @@
     <div class="row mb-4">
         <div class="col-md-12">
             <div class="alert alert-info" role="alert">
-                <i class="fas fa-info-circle"></i> <strong>Coming Soon:</strong> Certification and completion approval features will be available in the next release.
+                <i class="fas fa-info-circle"></i> <strong>Coming Soon:</strong> Completion approval features will be available in the next release.
             </div>
         </div>
     </div>
@@ -74,23 +74,23 @@
                 <div class="card-body">
                     <div class="row">
                         <div class="col-md-3 mb-2">
-                            <a href="{{ route('coordinator.trainees.index') }}" class="btn btn-primary w-100">
+                            <a href="{{ route('coordinator.students.index') }}" class="btn btn-primary w-100">
                                 <i class="fas fa-users"></i> View Trainees
                             </a>
                         </div>
                         <div class="col-md-3 mb-2">
-                            <a href="{{ route('coordinator.supervisor-reports.index') }}" class="btn btn-warning w-100">
-                                <i class="fas fa-file"></i> Supervisor Reports
+                            <a href="{{ route('coordinator.evaluations.index') }}" class="btn btn-warning w-100">
+                                <i class="fas fa-file"></i> Evaluate Students
                             </a>
                         </div>
                         <div class="col-md-3 mb-2">
-                            <a href="{{ route('coordinator.placements.index') }}" class="btn btn-info w-100">
-                                <i class="fas fa-briefcase"></i> Set Student Company
+                            <a href="{{ route('coordinator.dtr.index') }}" class="btn btn-info w-100">
+                                <i class="fas fa-clock"></i> Student DTR
                             </a>
                         </div>
                         <div class="col-md-3 mb-2">
-                            <a href="{{ route('coordinator.issues.index') }}" class="btn btn-danger w-100">
-                                <i class="fas fa-exclamation-circle"></i> View Issues
+                            <a href="{{ route('coordinator.issues.create') }}" class="btn btn-danger w-100">
+                                <i class="fas fa-exclamation-circle"></i> Trainee Issues
                             </a>
                         </div>
                     </div>
@@ -122,7 +122,7 @@
                                     <div class="col-md-5 text-right">
                                         <span class="badge badge-warning">{{ ucfirst($issue->status) }}</span>
                                         <div class="btn-group btn-group-sm ml-2" role="group">
-                                            <a href="{{ route('issues.show', $issue) }}" class="btn btn-info btn-sm">
+                                            <a href="{{ route('coordinator.issues.show', $issue) }}" class="btn btn-info btn-sm">
                                                 <i class="fas fa-eye"></i> Review
                                             </a>
                                             <button class="btn btn-success btn-sm" data-toggle="modal" data-target="#resolveModal" data-issue="{{ $issue->id }}">

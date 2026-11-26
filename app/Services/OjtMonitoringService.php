@@ -56,7 +56,6 @@ class OjtMonitoringService
             'active_placements' => OjtPlacement::active()->count(),
             'completed_placements' => OjtPlacement::completed()->count(),
             'pending_issues' => Issue::where('status', 'reported')->count(),
-            'pending_certifications' => \App\Models\Certification::submitted()->count(),
             'pending_completions' => \App\Models\CompletionRecord::pending()->count(),
         ];
     }

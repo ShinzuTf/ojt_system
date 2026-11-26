@@ -3,6 +3,7 @@
 namespace App\Http\Controllers;
 
 use App\Services\DocumentGeneratorService;
+use App\Services\ActivityLogService;
 use Illuminate\Http\Request;
 use Exception;
 
@@ -29,6 +30,7 @@ class StudentDocumentGeneratorController extends Controller
                 'Endorsement Letter' => 'NBI Endorsement Letter from Dean to Host Company',
                 'Communication Letter (Single)' => 'Communication Letter for Single Student',
                 'Communication Letter (Group)' => 'Communication Letter for Group of Students',
+                'Parental Consent Form' => 'Parental Consent Form for OJT Program',
             ]
         ]);
     }
@@ -41,7 +43,7 @@ class StudentDocumentGeneratorController extends Controller
         try {
             $validated = $request->validate([
                 'templates' => 'required|array|min:1',
-                'templates.*' => 'string|in:Training Agreement (MOA),Endorsement Letter,Communication Letter (Single),Communication Letter (Group)',
+                'templates.*' => 'string|in:Training Agreement (MOA),Endorsement Letter,Communication Letter (Single),Communication Letter (Group),Parental Consent Form',
             ]);
 
             $student = auth()->user();
@@ -56,15 +58,31 @@ class StudentDocumentGeneratorController extends Controller
                 return back()->with('error', 'Please complete your OJT Profile before generating documents.');
             }
 
+            // Map document names to template files
+            $templateFiles = [
+                'Training Agreement (MOA)' => 'MOA NBI.docx',
+                'Endorsement Letter' => 'NBI ENDORSEMENT.docx',
+                'Communication Letter (Single)' => 'NBI comletter single.docx',
+                'Communication Letter (Group)' => 'comlettter group.docx',
+                'Parental Consent Form' => 'PARENT consent.docx',
+            ];
+
             // Generate documents
             $results = [];
             foreach ($validated['templates'] as $template) {
                 try {
+                    $templateFileName = $templateFiles[$template] ?? null;
+                    
+                    if (!$templateFileName) {
+                        throw new Exception("Unknown template: {$template}");
+                    }
+
                     $filePath = $this->documentGenerator->generateForStudent(
                         $student,
-                        $template,
+                        $templateFileName,
                         []
                     );
+                    ActivityLogService::logDocumentGeneration(0, $template, $student->id, ['file_path' => $filePath]);
                     $results[$template] = [
                         'success' => true,
                         'file_path' => $filePath,

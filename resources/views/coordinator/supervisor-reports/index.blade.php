@@ -1,20 +1,20 @@
 @extends('layouts.app')
 
-@section('title', 'Supervisor Reports - OJT System')
-@section('page-title', 'Supervisor Reports')
+@section('title', 'Supervisor Evaluation - OJT System')
+@section('page-title', 'Supervisor Evaluation')
 
 @section('content')
 <div class="container-fluid">
     <div class="row mb-4">
         <div class="col-md-8">
-            <h2 class="h4"><i class="bi bi-file-earmark-text"></i> Supervisor Reports</h2>
+            <h2 class="h4"><i class="bi bi-file-earmark-text"></i> Supervisor Evaluation</h2>
             <p class="text-muted">All evaluations submitted by supervisors for their students.</p>
         </div>
     </div>
 
     <div class="card mb-3">
         <div class="card-body">
-            <form method="GET" action="{{ route('coordinator.supervisor-reports.index') }}" class="row g-3">
+            <form method="GET" action="{{ url()->current() }}" class="row g-3">
                 <div class="col-md-3">
                     <label class="form-label">Status</label>
                     <select name="status" class="form-control">
@@ -34,7 +34,7 @@
                 </div>
                 <div class="col-md-3 d-flex align-items-end gap-2">
                     <button type="submit" class="btn btn-primary">Filter</button>
-                    <a href="{{ route('coordinator.supervisor-reports.index') }}" class="btn btn-secondary">Reset</a>
+                    <a href="{{ url()->current() }}" class="btn btn-secondary">Reset</a>
                 </div>
             </form>
         </div>
@@ -47,7 +47,7 @@
                     <th>Date</th>
                     <th>Student</th>
                     <th>Supervisor</th>
-                    <th>Average Rating</th>
+                    <th>Evaluation Score</th>
                     <th>Status</th>
                     <th>Comments</th>
                 </tr>
@@ -58,7 +58,7 @@
                         <td>{{ $report->evaluation_date ? $report->evaluation_date->format('M d, Y') : '—' }}</td>
                         <td>{{ $report->trainee->full_name ?? '—' }}</td>
                         <td>{{ $report->supervisor->full_name ?? '—' }}</td>
-                        <td>{{ $report->average_rating ? number_format($report->average_rating, 2) . ' / 5' : '—' }}</td>
+                        <td>{{ $report->evaluation_score !== null ? number_format($report->evaluation_score, 2) . ' / 100' : 'Not evaluated yet' }}</td>
                         <td>
                             <span class="badge badge-{{ $report->status === 'approved' ? 'success' : ($report->status === 'rejected' ? 'danger' : 'warning') }}">
                                 {{ ucfirst($report->status ?? 'pending') }}
@@ -68,7 +68,7 @@
                     </tr>
                 @empty
                     <tr>
-                        <td colspan="6" class="text-center text-muted py-4">No supervisor reports found.</td>
+                        <td colspan="6" class="text-center text-muted py-4">No supervisor evaluations found.</td>
                     </tr>
                 @endforelse
             </tbody>

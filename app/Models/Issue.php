@@ -5,9 +5,27 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Facades\DB;
 
 class Issue extends Model
 {
+    public static function ensureStatusColumnSupportsAll(): void
+    {
+        static $checked = false;
+        if ($checked) {
+            return;
+        }
+        $checked = true;
+
+        try {
+            $column = DB::selectOne("SHOW COLUMNS FROM issues LIKE 'status'");
+            if ($column && isset($column->Type) && str_starts_with(strtolower($column->Type), 'enum(')) {
+                DB::statement("ALTER TABLE issues MODIFY COLUMN status VARCHAR(30) NOT NULL DEFAULT 'reported'");
+            }
+        } catch (\Throwable $e) {
+            // Ignore if DB is unavailable or already altered
+        }
+    }
     protected $fillable = [
         'student_id',
         'reported_by',
@@ -40,6 +58,11 @@ class Issue extends Model
     }
 
     public function reportedBy(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'reported_by');
+    }
+
+    public function reporter(): BelongsTo
     {
         return $this->belongsTo(User::class, 'reported_by');
     }

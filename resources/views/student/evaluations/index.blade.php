@@ -9,127 +9,157 @@
 @endsection
 
 @section('content')
-<div class="page-header">
-    <h1 class="page-title">My Performance Evaluations</h1>
-    <p class="page-subtitle">View your performance evaluations from your supervisor</p>
+<div class="page-header d-flex justify-content-between align-items-center flex-wrap gap-2 mb-4">
+    <div>
+        <h1 class="page-title mb-1">My Performance Evaluations</h1>
+        <p class="page-subtitle mb-0">Official OJT performance evaluations from your company supervisor</p>
+    </div>
 </div>
 
 {{-- Evaluation Statistics --}}
-<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(180px, 1fr)); gap:16px; margin-bottom:22px;">
-    <div class="card">
-        <div class="card-body" style="padding:18px 20px;">
+<div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); gap:16px; margin-bottom:22px;">
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-3">
             <div style="font-size:0.75rem; color:var(--gray-500); font-weight:600; text-transform:uppercase; margin-bottom:6px;">Total Evaluations</div>
-            <div style="font-size:1.5rem; font-weight:800; color:var(--primary);">{{ $stats['total_evaluations'] }}</div>
+            <div style="font-size:1.6rem; font-weight:800; color:var(--primary);">{{ $stats['total_evaluations'] }}</div>
         </div>
     </div>
-    <div class="card">
-        <div class="card-body" style="padding:18px 20px;">
-            <div style="font-size:0.75rem; color:var(--gray-500); font-weight:600; text-transform:uppercase; margin-bottom:6px;">Avg. Technical Skills</div>
-            <div style="font-size:1.5rem; font-weight:800; color:var(--primary);">{{ number_format($stats['avg_technical_skills'] ?? 0, 1) }}/5</div>
+
+    @php
+        $latestEval = $evaluations->first();
+    @endphp
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-3">
+            <div style="font-size:0.75rem; color:var(--gray-500); font-weight:600; text-transform:uppercase; margin-bottom:6px;">Latest Grade</div>
+            <div style="font-size:1.6rem; font-weight:800; color:var(--success);">
+                {{ $latestEval && $latestEval->average_percentage !== null ? number_format((float)$latestEval->average_percentage, 1) . '%' : ($latestEval && $latestEval->average_rating !== null ? number_format(($latestEval->average_rating / 5) * 100, 1) . '%' : 'N/A') }}
+            </div>
         </div>
     </div>
-    <div class="card">
-        <div class="card-body" style="padding:18px 20px;">
-            <div style="font-size:0.75rem; color:var(--gray-500); font-weight:600; text-transform:uppercase; margin-bottom:6px;">Avg. Communication</div>
-            <div style="font-size:1.5rem; font-weight:800; color:var(--info);">{{ number_format($stats['avg_communication'] ?? 0, 1) }}/5</div>
-        </div>
-    </div>
-    <div class="card">
-        <div class="card-body" style="padding:18px 20px;">
-            <div style="font-size:0.75rem; color:var(--gray-500); font-weight:600; text-transform:uppercase; margin-bottom:6px;">Avg. Teamwork</div>
-            <div style="font-size:1.5rem; font-weight:800; color:var(--success);">{{ number_format($stats['avg_teamwork'] ?? 0, 1) }}/5</div>
-        </div>
-    </div>
-    <div class="card">
-        <div class="card-body" style="padding:18px 20px;">
-            <div style="font-size:0.75rem; color:var(--gray-500); font-weight:600; text-transform:uppercase; margin-bottom:6px;">Avg. Professionalism</div>
-            <div style="font-size:1.5rem; font-weight:800; color:var(--warning);">{{ number_format($stats['avg_professionalism'] ?? 0, 1) }}/5</div>
-        </div>
-    </div>
-    <div class="card">
-        <div class="card-body" style="padding:18px 20px;">
-            <div style="font-size:0.75rem; color:var(--gray-500); font-weight:600; text-transform:uppercase; margin-bottom:6px;">Avg. Initiative</div>
-            <div style="font-size:1.5rem; font-weight:800; color:var(--secondary);">{{ number_format($stats['avg_initiative'] ?? 0, 1) }}/5</div>
+
+    <div class="card shadow-sm border-0">
+        <div class="card-body p-3">
+            <div style="font-size:0.75rem; color:var(--gray-500); font-weight:600; text-transform:uppercase; margin-bottom:6px;">Adjectival Rating</div>
+            <div style="font-size:1.3rem; font-weight:800; color:var(--primary);">
+                {{ $latestEval ? $latestEval->computed_adjectival_rating : 'N/A' }}
+            </div>
         </div>
     </div>
 </div>
 
 {{-- Evaluations List --}}
-<div class="card">
-    <div class="card-header">
-        <h2 class="card-title">Evaluations</h2>
+<div class="card shadow-sm border-0 mb-4">
+    <div class="card-header bg-white py-3 border-bottom d-flex justify-content-between align-items-center">
+        <h5 class="mb-0 fw-bold text-primary"><i class="bi bi-file-earmark-check me-2"></i> Evaluation Records</h5>
     </div>
-    <div class="card-body" style="padding:0;">
+    <div class="card-body p-0">
         @forelse($evaluations as $eval)
             <div style="border-bottom:1px solid var(--gray-100); padding:20px 24px;">
-                <div style="display:flex; justify-content:space-between; align-items:flex-start; margin-bottom:12px;">
+                <div class="d-flex justify-content-between align-items-start flex-wrap gap-2 mb-3">
                     <div>
-                        <div style="font-weight:700; font-size:1rem; color:var(--gray-800);">
-                            {{ $eval->evaluation_date->format('F d, Y') }}
-                        </div>
-                        <div style="font-size:0.85rem; color:var(--gray-500); margin-top:4px;">
-                            by {{ $eval->supervisor->full_name }}
+                        <h5 class="fw-bold text-dark mb-1">
+                            Evaluation Date: {{ $eval->evaluation_date ? \Carbon\Carbon::parse($eval->evaluation_date)->format('F d, Y') : 'N/A' }}
+                        </h5>
+                        <p class="text-muted small mb-0">
+                            Evaluated by <strong>{{ $eval->supervisor?->full_name ?? 'Company Coordinator' }}</strong> 
+                            ({{ $eval->supervisor_designation ?? ($eval->supervisor?->company_name ?? 'Company Representative') }})
+                        </p>
+                    </div>
+                    <div class="text-end">
+                        <span class="badge bg-primary text-white fs-6 px-3 py-2">
+                            {{ $eval->average_percentage !== null ? number_format((float)$eval->average_percentage, 2) . '%' : ($eval->average_rating !== null ? number_format(($eval->average_rating / 5) * 100, 2) . '%' : 'N/A') }}
+                        </span>
+                        <span class="badge bg-success text-white fs-6 px-3 py-2 ms-1">
+                            {{ $eval->computed_adjectival_rating }}
+                        </span>
+                        <div class="mt-2">
+                            <a href="{{ route('student.evaluations.print', $eval->id) }}" class="btn btn-sm btn-outline-primary">
+                                <i class="bi bi-printer me-1"></i> Print / Download PDF
+                            </a>
                         </div>
                     </div>
                 </div>
 
-                <div style="background:var(--gray-50); padding:16px; border-radius:8px; margin-bottom:12px;">
-                    <div style="display:grid; grid-template-columns: repeat(auto-fit, minmax(120px, 1fr)); gap:16px; font-size:0.9rem;">
-                        <div>
-                            <div style="color:var(--gray-500); font-weight:600; font-size:0.8rem; margin-bottom:4px;">Technical Skills</div>
-                            <div style="font-weight:700; color:var(--primary);">{{ $eval->technical_skills_rating ?? '—' }}/5</div>
-                        </div>
-                        <div>
-                            <div style="color:var(--gray-500); font-weight:600; font-size:0.8rem; margin-bottom:4px;">Communication</div>
-                            <div style="font-weight:700; color:var(--primary);">{{ $eval->communication_rating ?? '—' }}/5</div>
-                        </div>
-                        <div>
-                            <div style="color:var(--gray-500); font-weight:600; font-size:0.8rem; margin-bottom:4px;">Teamwork</div>
-                            <div style="font-weight:700; color:var(--info);">{{ $eval->teamwork_rating ?? '—' }}/5</div>
-                        </div>
-                        <div>
-                            <div style="color:var(--gray-500); font-weight:600; font-size:0.8rem; margin-bottom:4px;">Professionalism</div>
-                            <div style="font-weight:700; color:var(--success);">{{ $eval->professionalism_rating ?? '—' }}/5</div>
-                        </div>
-                        <div>
-                            <div style="color:var(--gray-500); font-weight:600; font-size:0.8rem; margin-bottom:4px;">Initiative</div>
-                            <div style="font-weight:700; color:var(--info);">{{ $eval->initiative_rating ?? '—' }}/5</div>
-                        </div>
+                {{-- Key Summary Breakdown --}}
+                <div class="row g-3 mb-3 bg-light p-3 rounded">
+                    <div class="col-md-3">
+                        <small class="text-muted d-block font-weight-bold">Company:</small>
+                        <span class="fw-semibold text-dark">{{ $eval->supervisor?->company_name ?? ($student->ojtInfo?->company_name ?? 'N/A') }}</span>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block font-weight-bold">Program:</small>
+                        <span class="fw-semibold text-dark">{{ $eval->program ?? ($student->ojtInfo?->course ?? 'BSIT') }}</span>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block font-weight-bold">Apprenticeship Period:</small>
+                        <span class="fw-semibold text-dark">
+                            {{ $eval->period_from ? \Carbon\Carbon::parse($eval->period_from)->format('M d, Y') : 'N/A' }} &ndash; {{ $eval->period_to ? \Carbon\Carbon::parse($eval->period_to)->format('M d, Y') : 'N/A' }}
+                        </span>
+                    </div>
+                    <div class="col-md-3">
+                        <small class="text-muted d-block font-weight-bold">Total Work Hours &amp; Dept:</small>
+                        <span class="fw-semibold text-dark">{{ $eval->total_hours_work ?? 720 }} hrs &bull; {{ $eval->department ?? 'IT' }}</span>
                     </div>
                 </div>
 
-                <div>
-                    <div style="font-size:0.85rem; font-weight:600; color:var(--gray-700); margin-bottom:6px;">Strengths:</div>
-                    <div style="font-size:0.9rem; color:var(--gray-600); line-height:1.5;">
-                        {{ Str::limit($eval->strengths, 200) }}
+                @php
+                    $indicators = \App\Models\Evaluation::getIndicatorsList();
+                    $scores = is_array($eval->indicator_scores) ? $eval->indicator_scores : [];
+                    $hasIndicatorScores = false;
+                    for ($idx = 1; $idx <= 12; $idx++) {
+                        if (isset($scores[$idx]) || isset($scores[(string)$idx])) {
+                            $hasIndicatorScores = true;
+                            break;
+                        }
+                    }
+                @endphp
+                @if($hasIndicatorScores)
+                    <div class="table-responsive mb-3">
+                        <table class="table table-sm table-bordered align-middle mb-0" style="font-size:0.86rem;">
+                            <thead style="background:#f5f3ff; color:#4c1d95;">
+                                <tr>
+                                    <th style="width:50px;" class="text-center">#</th>
+                                    <th>Performance Indicator</th>
+                                    <th style="width:120px;" class="text-center">Rating (%)</th>
+                                </tr>
+                            </thead>
+                            <tbody>
+                                @foreach($indicators as $num => $ind)
+                                    <tr>
+                                        <td class="text-center fw-semibold text-muted">{{ $num }}</td>
+                                        <td>
+                                            <div class="fw-semibold text-dark">{{ $ind['title'] }}</div>
+                                            <small class="text-muted">{{ $ind['description'] }}</small>
+                                        </td>
+                                        <td class="text-center fw-bold" style="color:#5b21b6;">
+                                            {{ isset($scores[$num]) ? number_format((float)$scores[$num], 2) . '%' : '—' }}
+                                        </td>
+                                    </tr>
+                                @endforeach
+                            </tbody>
+                        </table>
                     </div>
-                </div>
+                @endif
 
-                <div style="margin-top:12px;">
-                    <div style="font-size:0.85rem; font-weight:600; color:var(--gray-700); margin-bottom:6px;">Areas for Improvement:</div>
-                    <div style="font-size:0.9rem; color:var(--gray-600); line-height:1.5;">
-                        {{ Str::limit($eval->areas_for_improvement, 200) }}
-                    </div>
-                </div>
-
-                @if($eval->overall_comments)
-                    <div style=\"margin-top:12px; padding:12px; background:var(--info-light); border-radius:6px; border-left:3px solid var(--info);\">
-                        <div style=\"font-size:0.8rem; font-weight:600; color:var(--info-dark); margin-bottom:4px;\">Overall Comments:</div>
-                        <div style=\"font-size:0.9rem; color:var(--info-dark);\">{{ $eval->overall_comments }}</div>
+                @if($eval->remarks || $eval->overall_comments)
+                    <div class="p-3 rounded border-start border-3 mb-2" style="background:#f5f3ff; border-color:#7c3aed !important;">
+                        <strong class="small d-block mb-1" style="color:#4c1d95;"><i class="bi bi-chat-quote-fill me-1"></i> Supervisor Remarks:</strong>
+                        <div class="text-dark small">{{ $eval->remarks ?? $eval->overall_comments }}</div>
                     </div>
                 @endif
             </div>
         @empty
             <div style="padding:40px 24px; text-align:center; color:var(--gray-400);">
-                <svg width="50" height="50" fill="none" stroke="currentColor" stroke-width="1.5" viewBox="0 0 24 24" style="margin:auto; margin-bottom:16px; opacity:0.3;"><path d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2"/></svg>
+                <i class="bi bi-journal-x fs-1 opacity-50 mb-2 d-block"></i>
                 <div style="font-size:1rem; font-weight:600; margin-bottom:4px;">No Evaluations Yet</div>
-                <div style="font-size:0.9rem;">Your supervisor hasn't created any evaluations yet. Check back soon!</div>
+                <div style="font-size:0.9rem;">Your company supervisor hasn't submitted an official evaluation form yet.</div>
             </div>
         @endforelse
 
-        @if($evaluations->hasPages())
-            <div style="padding:18px 24px; border-top:1px solid var(--gray-100); display:flex; justify-content:center;">
-                {{ $evaluations->links() }}
+        @if(method_exists($evaluations, 'hasPages') && $evaluations->hasPages())
+            <div style="padding:18px 24px; border-top:1px solid var(--gray-100);" class="d-flex justify-content-center">
+                {{ $evaluations->links('pagination::bootstrap-5') }}
             </div>
         @endif
     </div>
@@ -138,5 +168,4 @@
 <div style="margin-top:22px;">
     <a href="{{ route('student.dashboard') }}" class="btn btn-ghost">← Back to Dashboard</a>
 </div>
-
 @endsection

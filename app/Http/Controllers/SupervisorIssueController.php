@@ -13,9 +13,10 @@ class SupervisorIssueController extends Controller
         $user = Auth::user();
         
         $trainees = $user->supervisedPlacements()->get()->pluck('student_id')->toArray();
+        // Show all issues for supervised trainees (no status filter)
         $issues = Issue::whereIn('student_id', $trainees)
-            ->whereNotIn('status', ['resolved', 'closed'])
             ->with('student')
+            ->orderBy('created_at', 'desc')
             ->paginate(20);
         
         return view('supervisor.issues.index', ['issues' => $issues]);
@@ -41,7 +42,7 @@ class SupervisorIssueController extends Controller
             'student_id' => 'required|exists:ojt_placements,student_id',
             'issue_type' => 'required|in:absence,drop_transfer',
             'description' => 'required|string|min:10',
-            'impact' => 'required|in:low,medium,high',
+            'impact' => 'nullable|in:low,medium,high',
         ]);
 
         $user = Auth::user();
@@ -60,7 +61,7 @@ class SupervisorIssueController extends Controller
             'reported_by' => $user->id,
             'issue_type' => $validated['issue_type'],
             'description' => $validated['description'],
-            'impact' => $validated['impact'],
+            'impact' => $validated['impact'] ?? 'medium',
             'status' => 'reported',
         ]);
 

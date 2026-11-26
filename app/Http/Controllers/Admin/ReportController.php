@@ -19,7 +19,7 @@ class ReportController extends Controller
     {
         $validated = $request->validate([
             'report_type' => 'required|in:trainees_by_course,profile_completion,evaluation_summary,trainee_placement',
-            'export_format' => 'required|in:pdf,xlsx,csv',
+            'export_format' => 'required|in:pdf,print',
             'course_filter' => 'nullable|in:BSIT,BSCS',
             'academic_year' => 'nullable|string',
             'date_from' => 'nullable|date',
@@ -29,15 +29,7 @@ class ReportController extends Controller
         $reportData = $this->buildReport($validated);
         $fileName = $this->getFileName($validated);
 
-        if ($validated['export_format'] === 'csv') {
-            return $this->exportCsv($reportData, $fileName, $validated['report_type']);
-        } elseif ($validated['export_format'] === 'xlsx') {
-            return $this->exportXlsx($reportData, $fileName, $validated['report_type']);
-        } elseif ($validated['export_format'] === 'pdf') {
-            return $this->exportPdf($reportData, $fileName, $validated['report_type']);
-        }
-
-        return back()->with('error', 'Invalid export format.');
+        return $this->exportPdf($reportData, $fileName, $validated['report_type']);
     }
 
     private function buildReport($filters)
@@ -168,24 +160,25 @@ class ReportController extends Controller
 
     private function exportPdf($reportData, $fileName, $reportType)
     {
-        $html = $this->generateHtmlReport($reportData, $reportType);
+        $html = $this->generateHtmlReport($reportData, $reportType, 'pdf', $fileName);
 
-        $headers = [
-            'Content-Type' => 'application/pdf',
-            'Content-Disposition' => "attachment; filename=\"{$fileName}.pdf\"",
-        ];
-
-        // Since we don't have a PDF library, generate as HTML that can be printed to PDF
-        // Return HTML with print styles
         return response($html, 200, [
             'Content-Type' => 'text/html; charset=utf-8',
-            'Content-Disposition' => "attachment; filename=\"{$fileName}.html\"",
         ]);
     }
 
-    private function generateHtmlReport($reportData, $reportType)
+    private function generateHtmlReport($reportData, $reportType, $format = 'pdf', $fileName = 'report')
     {
         $timestamp = now()->format('F j, Y \a\t g:i A');
+        $safeFileName = $fileName ? (str_ends_with($fileName, '.pdf') ? $fileName : $fileName . '.pdf') : 'OJT_Report.pdf';
+
+        $headerUri = file_exists(public_path('images/print-header.jpg'))
+            ? 'data:image/jpeg;base64,' . base64_encode(file_get_contents(public_path('images/print-header.jpg')))
+            : asset('images/print-header.jpg');
+
+        $footerUri = file_exists(public_path('images/print-footer.jpg'))
+            ? 'data:image/jpeg;base64,' . base64_encode(file_get_contents(public_path('images/print-footer.jpg')))
+            : asset('images/print-footer.jpg');
         
         $html = <<<HTML
 <!DOCTYPE html>
@@ -193,20 +186,37 @@ class ReportController extends Controller
 <head>
     <meta charset="UTF-8">
     <title>OJT System Report</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
     <style>
-        body { font-family: Arial, sans-serif; margin: 20px; color: #333; }
-        h1 { color: #8b5cf6; text-align: center; margin-bottom: 30px; }
-        h2 { color: #6b7280; margin-top: 25px; border-bottom: 2px solid #e5e7eb; padding-bottom: 10px; }
-        table { width: 100%; border-collapse: collapse; margin-bottom: 30px; }
-        th { background-color: #8b5cf6; color: white; padding: 12px; text-align: left; }
-        td { padding: 10px; border-bottom: 1px solid #e5e7eb; }
+        body { font-family: Arial, sans-serif; margin: 20px; color: #333; background: #fff; }
+        h1 { color: #1e293b; text-align: center; margin: 8px 0 4px; font-size: 16px; text-transform: uppercase; letter-spacing: 0.4px; }
+        h2 { color: #4c1d95; margin-top: 20px; border-bottom: 2px solid #e5e7eb; padding-bottom: 8px; font-size: 14px; }
+        table { width: 100%; border-collapse: collapse; margin-bottom: 24px; font-size: 11px; }
+        th { background-color: #4c1d95; color: white; padding: 8px 10px; text-align: left; }
+        td { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; }
         tr:nth-child(even) { background-color: #f9fafb; }
-        .footer { text-align: center; color: #9ca3af; font-size: 12px; margin-top: 40px; }
+        .footer { text-align: center; margin-top: 24px; }
+        .no-print-bar { background: #f3f4f6; padding: 12px; text-align: center; margin-bottom: 20px; border-radius: 8px; }
+        .btn-act { background: #8b5cf6; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; margin: 0 4px; }
+        .btn-sec { background: #4b5563; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; margin: 0 4px; }
+        @media print {
+            .no-print-bar { display: none !important; }
+            body { margin: 0; }
+        }
     </style>
 </head>
 <body>
-    <h1>OJT System Report</h1>
-    <p style="text-align: center; color: #6b7280;">Generated on: {$timestamp}</p>
+    <div class="no-print-bar">
+        <span>📄 <strong>Report Generated</strong></span>
+        <button class="btn-act" onclick="triggerPdfSave()">Download PDF File</button>
+        <button class="btn-sec" onclick="window.print()">Print Page</button>
+    </div>
+    <div id="reportContainer">
+        <div style="margin-bottom: 10px; border-bottom: 1.5px solid #4c1d95; padding-bottom: 8px;">
+            <img src="{$headerUri}" style="width:100%; height:auto; object-fit:contain; display:block; margin-bottom:6px;" alt="PHILCST Header">
+            <h1>College of Computer Studies — Official OJT Report</h1>
+            <p style="text-align: center; color: #64748b; font-size: 11px; margin: 0;">Generated on: {$timestamp}</p>
+        </div>
 HTML;
 
         if ($reportType === 'trainees_by_course') {
@@ -246,9 +256,26 @@ HTML;
         }
 
         $html .= <<<HTML2
-    <div class="footer">
-        <p>OJT Management System - Confidential</p>
+        <div class="footer">
+            <img src="{$footerUri}" style="width:100%; height:auto; object-fit:contain; display:block;" alt="PHILCST Footer">
+        </div>
     </div>
+    <script>
+        function triggerPdfSave() {
+            const element = document.getElementById('reportContainer');
+            const opt = {
+                margin:       [0.4, 0.4, 0.4, 0.4],
+                filename:     '{$safeFileName}',
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2 },
+                jsPDF:        { unit: 'in', format: 'letter', orientation: 'landscape' }
+            };
+            html2pdf().set(opt).from(element).save();
+        }
+        window.onload = function() {
+            setTimeout(triggerPdfSave, 400);
+        };
+    </script>
 </body>
 </html>
 HTML2;

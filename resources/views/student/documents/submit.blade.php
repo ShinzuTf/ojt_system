@@ -18,7 +18,7 @@
 <div class="alert alert-info">
     <svg width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" viewBox="0 0 24 24"><path d="M13 16h-1v-4h-1m1-4h.01M21 12a9 9 0 11-18 0 9 9 0 0118 0z"/></svg>
     <div>
-        <strong>Accepted file formats:</strong> PDF and DOCX only. Maximum file size: 10MB per document.
+        <strong>Accepted file formats:</strong> PDF and DOCX only. Maximum file size: 50MB per document.
         Please ensure all documents are properly signed before uploading.
     </div>
 </div>
@@ -79,7 +79,7 @@
                             <div class="upload-text">
                                 {{ $sub && $sub->status === 'rejected' ? 'Re-upload document' : 'Drag & drop or browse' }}
                             </div>
-                            <div class="upload-hint">PDF, DOCX only · Max 10MB</div>
+                            <div class="upload-hint">PDF, DOCX only · Max 50MB</div>
                         </div>
                     </form>
                 @else

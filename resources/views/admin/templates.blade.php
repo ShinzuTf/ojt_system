@@ -23,9 +23,9 @@
     @php
         $templateDescriptions = [
             'Training Agreement (MOA)' => 'Legal agreement between the College, Student, and Company outlining OJT terms and conditions.',
-            'NBI Endorsement Letter' => 'Formal letter from the Dean to the host company endorsing the student for internship.',
+            'Endorsement Letter' => 'Formal letter from the Dean to the host company endorsing the student for internship.',
             'Parental Consent Form' => 'Document securing parental approval for the student\'s OJT participation.',
-            'Communication Letter (Single)' => 'Letter of authorization from the College to the host company for a single student.',
+            'Communication Letter' => 'Letter of authorization from the College to the host company for a single student.',
         ];
     @endphp
 
@@ -36,12 +36,8 @@
             </div>
             <div class="card-body">
                 <p style="font-size:0.88rem; color:var(--gray-500); margin-bottom:16px;">
-                    {{ $templateDescriptions[$template] ?? 'Required OJT document template.' }}
+                    {{ $templateDescriptions[$template] ?? 'Required OJT document.' }}
                 </p>
-                <div style="display:flex; align-items:center; gap:8px;">
-                    <span class="badge badge-approved">Auto-Assigned</span>
-                    <span class="badge" style="background-color:#e8f3ff; color:#0066cc;">Required</span>
-                </div>
             </div>
         </div>
     @endforeach

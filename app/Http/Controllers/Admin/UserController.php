@@ -15,11 +15,23 @@ class UserController extends Controller
 {
     public function index()
     {
+        // Ensure any legacy 'supervisor' role accounts are migrated to 'coordinator' so they use the latest UI
+        User::where('role', 'supervisor')->update(['role' => 'coordinator']);
+
+        // Get all users grouped by role
         $students = User::where('role', 'student')->with('ojtInfo')->latest()->get();
-        $coordinators = User::where('role', 'coordinator')->latest()->get();
-        $supervisors = User::where('role', 'supervisor')->latest()->get();
+        $admins = User::where('role', 'admin')->latest()->get();
+        $supervisors = User::whereIn('role', ['coordinator', 'supervisor'])->latest()->get();
+        $schoolCoordinators = User::where('role', 'school_coordinator')->latest()->get();
+        $deactivatedUsers = User::where('status', 'inactive')->latest()->get();
+        try {
+            $whitelistedCount = app(\App\Services\StudentWhitelistService::class)->getWhitelistedCount();
+        } catch (\Throwable $e) {
+            Log::warning('Failed to get whitelisted count: ' . $e->getMessage());
+            $whitelistedCount = 0;
+        }
         
-        return view('admin.users', compact('students', 'coordinators', 'supervisors'));
+        return view('admin.users', compact('students', 'admins', 'supervisors', 'schoolCoordinators', 'deactivatedUsers', 'whitelistedCount'));
     }
 
     public function create()
@@ -47,8 +59,26 @@ class UserController extends Controller
 
     public function store(Request $request)
     {
+        User::ensureDtrSettingsColumns();
         $adminId = auth()->id();
         $role = $request->input('role');
+        if ($role === 'supervisor') {
+            $role = 'coordinator';
+            $request->merge(['role' => 'coordinator']);
+        }
+
+        // Auto-generate password if not provided
+        if (!$request->filled('password')) {
+            $autoPass = 'Philcst' . random_int(1000, 9999) . '!';
+            $request->merge([
+                'password'              => $autoPass,
+                'password_confirmation' => $autoPass,
+            ]);
+        } elseif (!$request->filled('password_confirmation')) {
+            $request->merge([
+                'password_confirmation' => $request->input('password'),
+            ]);
+        }
         
         Log::info('Account creation initiated', [
             'admin_id' => $adminId,
@@ -69,26 +99,58 @@ class UserController extends Controller
             return back()->with('error', 'Cannot create additional admin accounts. System allows only 1 admin.');
         }
 
+        // Check if trying to create a school coordinator when one is already active
+        if ($role === 'school_coordinator') {
+            $activeSchoolCoordinator = User::where('role', 'school_coordinator')
+                ->where('status', 'active')
+                ->first();
+            if ($activeSchoolCoordinator) {
+                $name = $activeSchoolCoordinator->full_name;
+                $message = "A School Coordinator account already exists ({$name}). Deactivate the current account first before creating a new one.";
+                Log::warning('Attempt to create duplicate school coordinator blocked', [
+                    'admin_id' => $adminId,
+                    'existing_id' => $activeSchoolCoordinator->id,
+                ]);
+                if ($request->expectsJson()) {
+                    return response()->json(['success' => false, 'message' => $message], 422);
+                }
+                return back()->with('error', $message);
+            }
+        }
+
         // === VALIDATION RULES ===
         $rules = [
             'fname' => 'required|string|max:100|regex:/^[a-zA-Z\s\-\']+$/',
+            'mname' => 'nullable|string|max:100|regex:/^[a-zA-Z\s\-\']+$/',
             'lname' => 'required|string|max:100|regex:/^[a-zA-Z\s\-\']+$/',
             'email' => 'required|email|email:rfc|unique:users,email',
-            'role' => 'required|in:student,coordinator',
-            'password' => 'required|min:8|confirmed|regex:/[a-z]/|regex:/[A-Z]/|regex:/[0-9]/',
+            'role' => 'required|in:student,coordinator,supervisor,school_coordinator',
+            'password' => 'required|min:8|confirmed',
         ];
 
+        // Role-specific rules
         if ($role === 'student') {
+            // Students must use Gmail addresses per policy
+            $rules['email'] = $rules['email'] . '|regex:/^[a-zA-Z0-9._%+-]+@gmail\.com$/';
             $rules['course'] = 'required|in:BSIT,BSCS';
             Log::debug('Student account validation rules applied', ['admin_id' => $adminId]);
-        } elseif ($role === 'coordinator') {
-            $rules['company_email'] = 'required|email|exists:ojt_info,company_email';
-            Log::debug('Coordinator account validation rules applied', ['admin_id' => $adminId]);
+        } elseif ($role === 'coordinator' || $role === 'supervisor') {
+            // Company Coordinators / Supervisors require company_name
+            $rules['company_name'] = 'required|string|max:255';
+            $rules['company_head'] = 'nullable|string|max:255';
+            Log::debug('Supervisor account validation rules applied', ['admin_id' => $adminId]);
+        } elseif ($role === 'school_coordinator') {
+            // School Coordinator does not require company_name (defaults to institution name)
+            $rules['company_name'] = 'nullable|string|max:255';
+            Log::debug('School Coordinator account validation rules applied', ['admin_id' => $adminId]);
         }
 
         // === VALIDATE INPUT ===
         try {
-            $validated = $request->validate($rules);
+            $messages = [
+                'email.regex' => 'Only Gmail addresses (@gmail.com) are accepted.',
+            ];
+            $validated = $request->validate($rules, $messages);
             Log::info('Input validation passed', [
                 'admin_id' => $adminId,
                 'role' => $role,
@@ -107,24 +169,24 @@ class UserController extends Controller
             throw $e;
         }
 
-        // === COORDINATOR-SPECIFIC VALIDATION ===
-        if ($role === 'coordinator') {
-            $coordinatorValidation = $this->validateCoordinatorData($request, $adminId);
-            if (!$coordinatorValidation['valid']) {
-                Log::warning('Coordinator validation failed', [
+        // === SUPERVISOR / COMPANY COORDINATOR VALIDATION ===
+        if ($role === 'coordinator' || $role === 'supervisor') {
+            $supervisorValidation = $this->validateCoordinatorData($request, $adminId);
+            if (!$supervisorValidation['valid']) {
+                Log::warning('Supervisor validation failed', [
                     'admin_id' => $adminId,
-                    'reason' => $coordinatorValidation['message'],
-                    'company_email' => $request->input('company_email'),
+                    'reason' => $supervisorValidation['message'],
+                    'company_name' => $request->input('company_name'),
                 ]);
                 if ($request->expectsJson()) {
-                    return response()->json(['success' => false, 'message' => $coordinatorValidation['message']], 422);
+                    return response()->json(['success' => false, 'message' => $supervisorValidation['message']], 422);
                 }
-                return back()->withErrors(['coordinator' => $coordinatorValidation['message']]);
+                return back()->withErrors(['supervisor' => $supervisorValidation['message']]);
             }
-            Log::info('Coordinator-specific validation passed', [
+            Log::info('Supervisor-specific validation passed', [
                 'admin_id' => $adminId,
-                'company_email' => $request->input('company_email'),
-                'company_name' => $coordinatorValidation['company_name'],
+                'company_name' => $request->input('company_name'),
+                'resolved_company_name' => $supervisorValidation['company_name'],
             ]);
         }
 
@@ -134,25 +196,24 @@ class UserController extends Controller
 
         $userData = [
             'fname' => trim($request->fname),
+            'mname' => $request->filled('mname') ? trim($request->mname) : null,
             'lname' => trim($request->lname),
             'email' => strtolower($request->email),
             'role' => $role,
+            'status' => 'active',
             'password' => bcrypt($request->password),
         ];
 
-        // If coordinator, get company info from OjtInfo and set must_change_password
-        if ($role === 'coordinator') {
-            $company = OjtInfo::where('company_email', $request->company_email)
-                ->first();
-            if ($company) {
-                $userData['company_name'] = $company->company_name;
-                $userData['company_email'] = $company->company_email;
-                Log::debug('Company data retrieved', [
-                    'admin_id' => $adminId,
-                    'company_id' => $company->id,
-                    'company_name' => $company->company_name,
-                ]);
-            }
+        // Set company info according to role
+        if ($role === 'coordinator' || $role === 'supervisor') {
+            $userData['company_name'] = trim((string) $request->company_name);
+            $userData['company_head'] = $request->filled('company_head') ? trim((string) $request->company_head) : null;
+            $userData['company_email'] = $request->filled('company_email') ? strtolower((string) $request->company_email) : strtolower((string) $request->email);
+            $userData['company_address'] = $request->filled('company_address') ? trim((string) $request->company_address) : null;
+            $userData['must_change_password'] = true;
+        } elseif ($role === 'school_coordinator') {
+            $userData['company_name'] = trim((string) ($request->company_name ?? 'PHILCST CCS'));
+            $userData['company_email'] = strtolower((string) $request->email);
             $userData['must_change_password'] = true;
         }
 
@@ -179,77 +240,93 @@ class UserController extends Controller
             throw $e;
         }
 
-        // === SEND WELCOME EMAIL FOR COORDINATOR ===
-        if ($role === 'coordinator') {
-            $coordinatorName = $request->fname . ' ' . $request->lname;
+        // === SEND WELCOME EMAIL FOR COORDINATORS ===
+        $emailSent = false;
+        if (in_array($role, ['coordinator', 'supervisor', 'school_coordinator'], true)) {
+            $coordinatorName = trim($request->fname . ' ' . $request->lname);
+            $secondaryEmail = ($request->filled('company_email') && strtolower(trim((string)$request->company_email)) !== strtolower(trim((string)$request->email)))
+                ? strtolower(trim((string)$request->company_email))
+                : null;
             
-            // Send email asynchronously using mail() instead of blocking on SMTP
             try {
-                Log::debug('Queuing coordinator welcome email', [
-                    'admin_id' => $adminId,
-                    'user_id' => $user->id,
-                    'email' => $user->email,
+                Log::debug('Sending coordinator welcome email', [
+                    'admin_id'        => $adminId,
+                    'user_id'         => $user->id,
+                    'email'           => $user->email,
+                    'secondary_email' => $secondaryEmail,
+                    'company_name'    => $user->company_name,
                 ]);
                 
-                // Use a non-blocking approach - queue the mail or send with timeout
-                set_error_handler(function() { return true; });
-                $timeout = 5; // 5 second timeout
+                $emailSent = CoordinatorMailService::sendWelcomeEmail(
+                    coordinatorEmail: $request->email,
+                    username:         $username,
+                    password:         $originalPassword,
+                    coordinatorName:  $coordinatorName,
+                    secondaryEmail:   $secondaryEmail,
+                    companyName:      $user->company_name
+                );
                 
-                $originalTimeout = ini_get('default_socket_timeout');
-                ini_set('default_socket_timeout', $timeout);
-                
-                try {
-                    CoordinatorMailService::sendWelcomeEmail(
-                        $request->email,
-                        $username,
-                        $originalPassword,
-                        $coordinatorName
-                    );
-                    
+                if ($emailSent) {
                     Log::info('Coordinator welcome email sent successfully', [
-                        'admin_id' => $adminId,
-                        'user_id' => $user->id,
+                        'admin_id'        => $adminId,
+                        'user_id'         => $user->id,
                         'recipient_email' => $request->email,
                     ]);
-                } finally {
-                    ini_set('default_socket_timeout', $originalTimeout);
-                    restore_error_handler();
+                } else {
+                    Log::warning('Coordinator welcome email was not sent by mail service', [
+                        'admin_id'        => $adminId,
+                        'user_id'         => $user->id,
+                        'recipient_email' => $request->email,
+                    ]);
                 }
             } catch (\Throwable $e) {
                 Log::warning('Coordinator welcome email failed (account still created)', [
-                    'admin_id' => $adminId,
-                    'user_id' => $user->id,
+                    'admin_id'        => $adminId,
+                    'user_id'         => $user->id,
                     'recipient_email' => $request->email,
-                    'error_message' => $e->getMessage(),
-                    'error_code' => $e->getCode(),
+                    'error_message'   => $e->getMessage(),
+                    'error_code'      => $e->getCode(),
                 ]);
-                // Continue anyway - don't block account creation
-                // Email can be resent manually or via admin panel later
             }
             
             // Log activity: Coordinator created
             ActivityLogService::logCoordinatorCreation(
                 $user->id,
                 $user->email,
-                $user->company_name,
+                $user->company_name ?? 'PHILCST CCS',
                 ['course' => $user->course ?? null]
             );
             
-            $message = 'Coordinator account created successfully!';
+            $message = 'Coordinator account created successfully! Auto-generated Password: ' . $originalPassword . ' (Credentials sent to ' . $user->email . ').';
             if ($request->expectsJson()) {
                 return response()->json(['success' => true, 'message' => $message]);
             }
             return back()->with('success', $message);
         }
 
-        // Log activity: Student created
-        ActivityLogService::logStudentCreation(
-            $user->id,
-            $user->email,
-            $request->course
-        );
+        if ($role === 'coordinator') {
+            ActivityLogService::logSupervisorCreation(
+                $user->id,
+                $user->email,
+                $user->company_name ?? 'N/A'
+            );
+        } else {
+            // Log activity: Student created
+            ActivityLogService::logStudentCreation(
+                $user->id,
+                $user->email,
+                (string) $request->course
+            );
+        }
 
         $message = ucfirst($role) . ' account created successfully.';
+        if (in_array($role, ['coordinator', 'supervisor', 'school_coordinator'], true)) {
+            if ($emailSent) {
+                $message .= ' Login credentials and portal link were successfully emailed to ' . $request->email . ($secondaryEmail ? ' and ' . $secondaryEmail : '') . '.';
+            } else {
+                $message .= ' (Note: Automated email could not be delivered, please provide credentials manually).';
+            }
+        }
         if ($request->expectsJson()) {
             return response()->json(['success' => true, 'message' => $message]);
         }
@@ -265,23 +342,23 @@ class UserController extends Controller
      */
     private function validateCoordinatorData(Request $request, $adminId): array
     {
-        // Check if company email exists in ojt_info
-        $company = OjtInfo::where('company_email', $request->company_email)->first();
-        if (!$company) {
+        $companyName = trim((string) $request->company_name);
+
+        if ($companyName === '') {
             return [
                 'valid' => false,
-                'message' => 'The selected company email does not exist in the system.',
+                'message' => 'Company name is required.',
             ];
         }
 
-        // Check if a coordinator already exists for this company
-        $existingCoordinator = User::where('role', 'coordinator')
-            ->where('company_email', $request->company_email)
+        // Check if a supervisor already exists for this company
+        $existingCoordinator = User::whereIn('role', ['coordinator', 'supervisor'])
+            ->whereRaw('LOWER(company_name) = ?', [strtolower($companyName)])
             ->first();
         if ($existingCoordinator) {
             Log::warning('Duplicate coordinator for company', [
                 'admin_id' => $adminId,
-                'company_email' => $request->company_email,
+                'company_name' => $companyName,
                 'existing_coordinator_id' => $existingCoordinator->id,
                 'existing_coordinator_email' => $existingCoordinator->email,
             ]);
@@ -291,31 +368,51 @@ class UserController extends Controller
             ];
         }
 
-        // Validate company has valid data
-        if (empty($company->company_name)) {
-            return [
-                'valid' => false,
-                'message' => 'Company record is incomplete (missing company name).',
-            ];
-        }
-
-        // Check email format matches standard corporate email patterns
-        if (!filter_var($request->company_email, FILTER_VALIDATE_EMAIL)) {
-            return [
-                'valid' => false,
-                'message' => 'Invalid company email format.',
-            ];
-        }
-
         Log::debug('Coordinator validation checks passed', [
             'admin_id' => $adminId,
-            'company_email' => $request->company_email,
-            'company_name' => $company->company_name,
+            'company_name' => $companyName,
         ]);
 
         return [
             'valid' => true,
-            'company_name' => $company->company_name,
+            'company_name' => $companyName,
+        ];
+    }
+
+    /**
+     * Resolve a supervisor company from one input field.
+     * Accepts either an existing company suggestion or a manual "Name | email" entry.
+     */
+    private function resolveSupervisorCompany(string $companyInput): array
+    {
+        $companyInput = trim($companyInput);
+
+        $existing = OjtInfo::where('company_email', $companyInput)
+            ->orWhere('company_name', $companyInput)
+            ->first();
+
+        if ($existing) {
+            return [
+                'source' => 'existing',
+                'company_name' => (string) $existing->company_name,
+                'company_email' => (string) $existing->company_email,
+            ];
+        }
+
+        if (str_contains($companyInput, '|')) {
+            [$name, $email] = array_map('trim', explode('|', $companyInput, 2));
+
+            return [
+                'source' => 'manual',
+                'company_name' => $name,
+                'company_email' => strtolower($email),
+            ];
+        }
+
+        return [
+            'source' => 'manual',
+            'company_name' => '',
+            'company_email' => '',
         ];
     }
 
@@ -333,18 +430,25 @@ class UserController extends Controller
         
         $rules = [
             'fname' => 'required|string|max:100|regex:/^[a-zA-Z\s\-\']+$/',
+            'mname' => 'nullable|string|max:100|regex:/^[a-zA-Z\s\-\']+$/',
             'lname' => 'required|string|max:100|regex:/^[a-zA-Z\s\-\']+$/',
             'email' => ['required', 'email', 'email:rfc', Rule::unique('users')->ignore($id)],
         ];
 
         if ($user->role === 'student') {
+            // Require Gmail only for students
+            $rules['email'][] = 'regex:/^[a-zA-Z0-9._%+-]+@gmail\.com$/';
             $rules['course'] = 'required|in:BSIT,BSCS';
-        } elseif ($user->role === 'coordinator') {
-            $rules['company_email'] = 'required|email|exists:ojt_info,company_email';
+        } elseif ($user->role === 'coordinator' || $user->role === 'supervisor') {
+            $rules['company_name'] = 'required|string|max:255';
+            $rules['company_email'] = 'nullable|email';
         }
 
         try {
-            $validated = $request->validate($rules);
+            $messages = [
+                'email.regex' => 'Only Gmail addresses (@gmail.com) are accepted.',
+            ];
+            $validated = $request->validate($rules, $messages);
             Log::info('Account update validation passed', [
                 'admin_id' => $adminId,
                 'user_id' => $user->id,
@@ -358,38 +462,27 @@ class UserController extends Controller
             throw $e;
         }
 
-        // Additional validation for coordinator updates
-        if ($user->role === 'coordinator' && $request->has('company_email')) {
-            $coordinatorValidation = $this->validateCoordinatorUpdate($user->id, $request, $adminId);
-            if (!$coordinatorValidation['valid']) {
-                Log::warning('Coordinator update validation failed', [
-                    'admin_id' => $adminId,
-                    'user_id' => $user->id,
-                    'reason' => $coordinatorValidation['message'],
-                ]);
-                return back()->withErrors(['coordinator' => $coordinatorValidation['message']]);
-            }
-        }
-
         $updateData = [
             'fname' => trim($request->fname),
+            'mname' => $request->filled('mname') ? trim($request->mname) : null,
             'lname' => trim($request->lname),
             'email' => strtolower($request->email),
         ];
 
-        // If coordinator, update company info
-        if ($user->role === 'coordinator' && $request->has('company_email')) {
-            $company = OjtInfo::where('company_email', $request->company_email)->first();
-            if ($company) {
-                $updateData['company_name'] = $company->company_name;
-                $updateData['company_email'] = $company->company_email;
-                Log::debug('Coordinator company info updated', [
-                    'admin_id' => $adminId,
-                    'user_id' => $user->id,
-                    'new_company_email' => $company->company_email,
-                    'new_company_name' => $company->company_name,
-                ]);
+        // If coordinator, update company info and ensure role is 'coordinator'
+        if ($user->role === 'supervisor') {
+            $updateData['role'] = 'coordinator';
+        }
+        if (($user->role === 'coordinator' || $user->role === 'supervisor') && $request->has('company_name')) {
+            User::ensureDtrSettingsColumns();
+            $updateData['company_name'] = trim((string) $request->company_name);
+            if ($request->has('company_head')) {
+                $updateData['company_head'] = $request->filled('company_head') ? trim((string) $request->company_head) : null;
             }
+            if ($request->filled('company_email')) {
+                $updateData['company_email'] = strtolower((string) $request->company_email);
+            }
+            $updateData['company_address'] = $request->filled('company_address') ? trim((string) $request->company_address) : null;
         }
 
         try {
@@ -494,7 +587,7 @@ class UserController extends Controller
         }
 
         try {
-            // Store user data before deletion for activity logging
+            // Store user data before deactivation for activity logging
             $userRole = $user->role;
             $userEmail = $user->email;
             $companyName = $user->company_name ?? null;
@@ -503,7 +596,8 @@ class UserController extends Controller
                 $course = $user->ojtInfo->course ?? null;
             }
             
-            $user->delete();
+            $user->status = 'inactive';
+            $user->save();
             Log::info('Account deactivated successfully', [
                 'admin_id' => $adminId,
                 'user_id' => $user->id,
@@ -518,6 +612,12 @@ class UserController extends Controller
                     $id,
                     $userEmail,
                     $companyName
+                );
+            } elseif ($userRole === 'coordinator') {
+                ActivityLogService::logSupervisorDeactivation(
+                    $id,
+                    $userEmail,
+                    $companyName ?? 'Unknown company'
                 );
             } elseif ($userRole === 'student') {
                 ActivityLogService::logStudentDeactivation(
@@ -537,5 +637,29 @@ class UserController extends Controller
         }
 
         return back()->with('success', 'User account deactivated.');
+    }
+
+    public function reactivate($id)
+    {
+        $user = User::findOrFail($id);
+
+        if ($user->status !== 'inactive') {
+            return back()->with('error', 'Account is already active.');
+        }
+
+        $user->status = 'active';
+        $user->save();
+
+        ActivityLogService::log(
+            activity: 'user_reactivated',
+            module: 'user_management',
+            action: 'reactivate',
+            description: ucfirst($user->role) . ' account reactivated: ' . $user->email,
+            data: ['user_id' => $user->id, 'role' => $user->role, 'email' => $user->email],
+            targetUserId: $user->id,
+            status: 'success'
+        );
+
+        return back()->with('success', 'Account for ' . $user->full_name . ' has been reactivated.');
     }
 }

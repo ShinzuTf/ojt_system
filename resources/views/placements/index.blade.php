@@ -16,7 +16,7 @@
             <!-- Filters -->
             <div class="card shadow mb-4">
                 <div class="card-body">
-                    <form action="{{ route('placements.index') }}" method="GET" class="form-inline">
+                    <form action="{{ route('placements.index') }}" method="GET" class="form-inline" data-auto-submit="true">
                         <div class="form-group mr-3">
                             <label for="filterStatus" class="mr-2">Status:</label>
                             <select id="filterStatus" name="status" class="form-control">
@@ -56,7 +56,7 @@
                                 <td>{{ $placement->company->company_name ?? 'N/A' }}</td>
                                 <td>
                                     <small class="text-muted">
-                                        {{ $placement->start_date->format('M d, Y') }} - {{ $placement->end_date->format('M d, Y') }}
+                                        Started {{ $placement->start_date->format('M d, Y') }}
                                     </small>
                                 </td>
                                 <td>
@@ -103,7 +103,7 @@
             <!-- Pagination -->
             @if($placements->hasPages())
             <div class="d-flex justify-content-center mt-4">
-                {{ $placements->links() }}
+                {{ $placements->links('pagination::bootstrap-5') }}
             </div>
             @endif
         </div>

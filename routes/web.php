@@ -8,7 +8,6 @@ use App\Http\Controllers\Auth\ResetPasswordController;
 use App\Http\Controllers\Student\DashboardController as StudentDashboard;
 use App\Http\Controllers\Student\ProgressController;
 use App\Http\Controllers\Student\TemplateController;
-use App\Http\Controllers\Student\NotificationController as StudentNotification;
 use App\Http\Controllers\Student\OjtProfileController;
 use App\Http\Controllers\Student\DocumentController;
 use App\Http\Controllers\Admin\DashboardController as AdminDashboard;
@@ -16,9 +15,16 @@ use App\Http\Controllers\Admin\StudentController as AdminStudent;
 use App\Http\Controllers\Admin\ReportController;
 use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\ActivityLogController;
-use App\Http\Controllers\Admin\ProfileController;
+use App\Http\Controllers\Admin\ProfileController as AdminProfileController;
+use App\Http\Controllers\ProfileController;
 use App\Http\Controllers\DocumentGeneratorController;
 use App\Http\Controllers\TestDocumentController;
+use App\Http\Controllers\CoordinatorPlacementController;
+use App\Http\Controllers\CoordinatorReportController;
+use App\Http\Controllers\CoordinatorIssueController;
+use App\Http\Controllers\CoordinatorTraineeController;
+use App\Http\Controllers\CoordinatorSupervisorReportController;
+use App\Http\Controllers\CoordinatorGradeController;
 
 /*
 |--------------------------------------------------------------------------
@@ -32,10 +38,14 @@ Route::get('/', function () {
         switch(auth()->user()->role) {
             case 'admin':
                 return redirect()->route('admin.dashboard');
+            case 'school_coordinator':
+                return redirect()->route('school-coordinator.dashboard');
             case 'coordinator':
-                return redirect()->route('coordinator.dashboard');
             case 'supervisor':
-                return redirect()->route('supervisor.dashboard');
+                if (auth()->user()->role === 'supervisor') {
+                    auth()->user()->update(['role' => 'coordinator']);
+                }
+                return redirect()->route('coordinator.dashboard');
             default: // student
                 return redirect()->route('student.dashboard');
         }
@@ -50,41 +60,52 @@ Route::middleware('guest')->group(function () {
     Route::get('/login', [LoginController::class, 'showLoginForm'])->name('login');
     Route::post('/login', [LoginController::class, 'login']);
     Route::get('/register', [RegisterController::class, 'showRegistrationForm'])->name('register');
+    Route::get('/register/check-student', [RegisterController::class, 'checkStudent'])->name('register.check-student');
     Route::post('/register', [RegisterController::class, 'register']);
+    Route::get('/register/verify', [RegisterController::class, 'showVerifyForm'])->name('register.verify-form');
+    Route::post('/register/verify', [RegisterController::class, 'verifyCode'])->name('register.verify');
+    Route::post('/register/resend', [RegisterController::class, 'resendCode'])->name('register.resend');
+    Route::get('/register/cancel', [RegisterController::class, 'cancelRegistration'])->name('register.cancel');
 });
 
 Route::post('/logout', [LoginController::class, 'logout'])->name('logout');
 
 // Forced Password Change for newly created coordinator accounts
-Route::post('/password/force-change', [ProfileController::class, 'forceChangePassword'])->name('password.force-change')->middleware('auth');
-
-// Password Reset
-Route::get('/forgot-password', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('password.request');
-Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetLinkEmail'])->name('password.email');
-Route::get('/reset-password/{token}', [ResetPasswordController::class, 'showResetForm'])->name('password.reset');
-Route::post('/reset-password', [ResetPasswordController::class, 'reset'])->name('password.update');
+Route::post('/password/force-change', [AdminProfileController::class, 'forceChangePassword'])->name('password.force-change')->middleware('auth');
 
 // ============================================================
-// SUPERVISOR ROUTES
+// SHARED PROFILE ROUTES (student, coordinator, school_coordinator)
+// ============================================================
+Route::middleware(['auth'])->prefix('profile')->name('profile.')->group(function () {
+    Route::get('/', [ProfileController::class, 'show'])->name('show');
+    Route::put('/', [ProfileController::class, 'update'])->name('update');
+    Route::post('/change-password', [ProfileController::class, 'changePassword'])->name('change-password');
+});
+
+// Password Reset with Code
+Route::get('/forgot-password', [ForgotPasswordController::class, 'showLinkRequestForm'])->name('password.request');
+Route::post('/forgot-password', [ForgotPasswordController::class, 'sendResetCode'])->name('password.send-code');
+Route::get('/verify-reset-code', [ForgotPasswordController::class, 'showVerifyCodeForm'])->name('password.verify-code-form');
+Route::post('/verify-reset-code', [ForgotPasswordController::class, 'verifyCode'])->name('password.verify-code');
+Route::get('/reset-password', [ForgotPasswordController::class, 'showResetForm'])->name('password.reset.form');
+Route::post('/reset-password', [ForgotPasswordController::class, 'resetPassword'])->name('password.reset.update');
+
+// ============================================================
+// SUPERVISOR ROUTES (Redirected to latest Coordinator UI)
 // ============================================================
 Route::middleware(['auth'])->prefix('supervisor')->name('supervisor.')->group(function () {
-    Route::get('/dashboard', [\App\Http\Controllers\SupervisorDashboardController::class, 'index'])->name('dashboard');
-    
-    // Evaluations of trainees' daily time records
-    Route::get('/trainees', [\App\Http\Controllers\Supervisor\TraineeController::class, 'index'])->name('trainees');
-    Route::get('/trainees/{id}', [\App\Http\Controllers\Supervisor\TraineeController::class, 'show'])->name('trainees.show');
-    
-    // Daily Time Record Evaluations
-    Route::get('/evaluations', [\App\Http\Controllers\Supervisor\EvaluationController::class, 'index'])->name('evaluations');
-    Route::get('/evaluations/create/{trainee_id}', [\App\Http\Controllers\Supervisor\EvaluationController::class, 'create'])->name('evaluations.create');
-    Route::post('/evaluations', [\App\Http\Controllers\Supervisor\EvaluationController::class, 'store'])->name('evaluations.store');
-    Route::get('/evaluations/{id}', [\App\Http\Controllers\Supervisor\EvaluationController::class, 'show'])->name('evaluations.show');
-    Route::get('/evaluations/{id}/edit', [\App\Http\Controllers\Supervisor\EvaluationController::class, 'edit'])->name('evaluations.edit');
+    Route::get('/dashboard', fn() => redirect()->route('coordinator.dashboard'))->name('dashboard');
+    Route::get('/trainees', fn() => redirect()->route('coordinator.students.index'))->name('trainees');
+    Route::get('/trainees/{id}', fn($id) => redirect()->route('coordinator.students.show', $id))->name('trainees.show');
+    Route::get('/evaluations', fn() => redirect()->route('coordinator.evaluations.index'))->name('evaluations');
+    Route::get('/evaluations/list', fn() => redirect()->route('coordinator.evaluations.index'))->name('evaluations.index');
+    Route::get('/evaluations/create/{trainee_id}', fn($trainee_id) => redirect()->route('coordinator.evaluations.create', $trainee_id))->name('evaluations.create');
+    Route::post('/evaluations', [\App\Http\Controllers\CoordinatorEvaluationController::class, 'store'])->name('evaluations.store');
+    Route::get('/evaluations/{id}', fn($id) => redirect()->route('coordinator.evaluations.show', $id))->name('evaluations.show');
+    Route::get('/evaluations/{id}/edit', fn($id) => redirect()->route('coordinator.evaluations.show', $id))->name('evaluations.edit');
     Route::put('/evaluations/{id}', [\App\Http\Controllers\Supervisor\EvaluationController::class, 'update'])->name('evaluations.update');
     Route::post('/evaluations/{id}/approve', [\App\Http\Controllers\Supervisor\EvaluationController::class, 'approve'])->name('evaluations.approve');
     Route::delete('/evaluations/{id}', [\App\Http\Controllers\Supervisor\EvaluationController::class, 'destroy'])->name('evaluations.destroy');
-    
-    // Profile Settings
     Route::get('/change-password', [ProfileController::class, 'showChangePasswordForm'])->name('profile.change-password');
     Route::post('/change-password', [ProfileController::class, 'changePassword']);
 });
@@ -92,7 +113,7 @@ Route::middleware(['auth'])->prefix('supervisor')->name('supervisor.')->group(fu
 // ============================================================
 // COORDINATOR ROUTES
 // ============================================================
-Route::middleware(['auth'])->prefix('coordinator')->name('coordinator.')->group(function () {
+Route::middleware(['auth', 'role:coordinator,supervisor'])->prefix('coordinator')->name('coordinator.')->group(function () {
     Route::get('/dashboard', [\App\Http\Controllers\CoordinatorDashboardController::class, 'index'])->name('dashboard');
 });
 
@@ -127,23 +148,25 @@ Route::middleware(['auth'])->prefix('student')->name('student.')->group(function
     // View Evaluations (trainee viewing own evaluations)
     Route::get('/evaluations', [\App\Http\Controllers\Student\EvaluationController::class, 'myEvaluations'])->name('evaluations.index');
 
-    // Notifications
-    Route::get('/notifications', [StudentNotification::class, 'index'])->name('notifications');
+    // Notifications removed globally
 });
 
 // ============================================================
 // ADMIN ROUTES
 // ============================================================
-Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () {
+Route::middleware(['auth', 'role:admin'])->prefix('admin')->name('admin.')->group(function () {
     Route::get('/dashboard', [\App\Http\Controllers\AdminDashboardController::class, 'index'])->name('dashboard');
 
     // Students
     Route::get('/students', [AdminStudent::class, 'index'])->name('students');
     Route::get('/students/{id}', [AdminStudent::class, 'show'])->name('students.show');
     Route::post('/students', [AdminStudent::class, 'store'])->name('students.store');
+    Route::post('/students/import-whitelist', [AdminStudent::class, 'importWhitelist'])->name('students.import-whitelist');
     Route::put('/students/{id}', [AdminStudent::class, 'update'])->name('students.update');
+    Route::post('/students/{id}/transfer', [\App\Http\Controllers\CoordinatorTraineeController::class, 'transfer'])->name('students.transfer');
 
-    // OJT Deactivation & Archive (End of Semester)
+    // OJT Batch Management & Deactivation (End of Semester / Start New Term)
+    Route::post('/students/end-batch', [AdminStudent::class, 'endBatchAndStartNewTerm'])->name('students.end-batch');
     Route::post('/students/deactivate-all-ojt', [AdminStudent::class, 'deactivateAllOjt'])->name('students.deactivate-all-ojt');
     Route::post('/students/{id}/reactivate', [AdminStudent::class, 'reactivateStudent'])->name('students.reactivate');
     Route::get('/students/{id}/past-ojt-records', [AdminStudent::class, 'viewPastOjtRecords'])->name('students.past-ojt-records');
@@ -164,6 +187,7 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     Route::post('/users', [UserController::class, 'store'])->name('users.store');
     Route::put('/users/{id}', [UserController::class, 'update'])->name('users.update');
     Route::delete('/users/{id}', [UserController::class, 'destroy'])->name('users.destroy');
+    Route::post('/users/{id}/reactivate', [UserController::class, 'reactivate'])->name('users.reactivate');
 
     // Activity Logs & Reporting
     Route::get('/activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs');
@@ -177,6 +201,42 @@ Route::middleware(['auth'])->prefix('admin')->name('admin.')->group(function () 
     // Profile Settings
     Route::get('/change-password', [ProfileController::class, 'showChangePasswordForm'])->name('profile.change-password');
     Route::post('/change-password', [ProfileController::class, 'changePassword']);
+
+    // ============================================================
+    // OJT MONITORING & EVALUATION (Combined Admin/Coordinator Functions)
+    // ============================================================
+    // Placements / Supervisors
+    Route::prefix('placements')->name('placements.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\CoordinatorPlacementController::class, 'index'])->name('index');
+        Route::get('/get-company-students', [\App\Http\Controllers\CoordinatorPlacementController::class, 'getCompanyStudents'])->name('get-company-students');
+        Route::post('/bulk-assign', [\App\Http\Controllers\CoordinatorPlacementController::class, 'bulkAssign'])->name('bulk-assign');
+        Route::get('/{placement}', [\App\Http\Controllers\CoordinatorPlacementController::class, 'show'])->name('show');
+    });
+    
+
+    
+    // Trainees
+    Route::prefix('trainees')->name('trainees.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\CoordinatorTraineeController::class, 'index'])->name('index');
+        Route::get('/{trainee}', [\App\Http\Controllers\CoordinatorTraineeController::class, 'show'])->name('show');
+        Route::post('/{trainee}/transfer', [\App\Http\Controllers\CoordinatorTraineeController::class, 'transfer'])->name('transfer');
+    });
+    
+    // Grades
+    Route::prefix('grades')->name('grades.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\CoordinatorGradeController::class, 'index'])->name('index');
+        Route::get('/evaluation/{evaluation}', [\App\Http\Controllers\CoordinatorGradeController::class, 'showCompanyEvaluation'])->name('evaluation.show');
+        Route::get('/create/{placement}', [\App\Http\Controllers\CoordinatorGradeController::class, 'create'])->name('create');
+        Route::post('/{placement}', [\App\Http\Controllers\CoordinatorGradeController::class, 'store'])->name('store');
+        Route::post('/evaluate/{placement}', [\App\Http\Controllers\CoordinatorGradeController::class, 'saveEvaluation'])->name('evaluate');
+        Route::get('/{grade}', [\App\Http\Controllers\CoordinatorGradeController::class, 'show'])->name('show');
+    });
+
+    // OJT Issues
+    Route::prefix('ojt-issues')->name('ojt-issues.')->group(function () {
+        Route::get('/', [\App\Http\Controllers\SchoolCoordinatorIssueController::class, 'index'])->name('index');
+        Route::get('/{issue}', [\App\Http\Controllers\SchoolCoordinatorIssueController::class, 'show'])->name('show');
+    });
 });
 
 // ============================================================
@@ -192,3 +252,23 @@ Route::middleware(['auth'])->prefix('test')->name('test.')->group(function () {
 // OJT MONITORING & EVALUATION SYSTEM ROUTES (Phase 2)
 // ============================================================
 require base_path('routes/web_ojt.php');
+require base_path('routes/web_school_coordinator.php');
+
+// Cache clearing route for production / Hostinger
+Route::get('/clear-route-cache', function () {
+    \Illuminate\Support\Facades\Artisan::call('route:clear');
+    \Illuminate\Support\Facades\Artisan::call('view:clear');
+    \Illuminate\Support\Facades\Artisan::call('cache:clear');
+    \Illuminate\Support\Facades\Artisan::call('config:clear');
+    return response('All caches (route, view, config, cache) cleared successfully! You can go back now.', 200, ['Content-Type' => 'text/plain']);
+});
+
+// Temporary debug route to read exact error
+Route::get('/debug-error', function () {
+    $path = storage_path('logs/laravel.log');
+    if (!file_exists($path)) {
+        return response('No log file found at ' . $path, 200, ['Content-Type' => 'text/plain']);
+    }
+    $lines = file($path);
+    return response("=== LAST 80 LINES OF LARAVEL.LOG ===\n\n" . implode('', array_slice($lines, -80)), 200, ['Content-Type' => 'text/plain']);
+});

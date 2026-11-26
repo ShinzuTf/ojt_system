@@ -20,6 +20,7 @@ class Report extends Model
         'recommendations',
         'file_path',
         'file_type',
+        'file_name',
         'status',
         'reviewed_by',
         'reviewer_comments',
@@ -141,5 +142,46 @@ class Report extends Model
             'changes_description' => $description,
             'changed_by' => auth()->id(),
         ]);
+    }
+
+    public function hasFile(): bool
+    {
+        return !empty($this->file_path) && \Illuminate\Support\Facades\Storage::disk('public')->exists($this->file_path);
+    }
+
+    public function isPdf(): bool
+    {
+        return strtolower($this->file_type ?? '') === 'pdf' || str_ends_with(strtolower($this->file_path ?? ''), '.pdf');
+    }
+
+    public function isDocx(): bool
+    {
+        $ext = strtolower($this->file_type ?? pathinfo($this->file_path ?? '', PATHINFO_EXTENSION));
+        return $ext === 'docx' || str_ends_with(strtolower($this->file_path ?? ''), '.docx');
+    }
+
+    public function isDoc(): bool
+    {
+        $ext = strtolower($this->file_type ?? pathinfo($this->file_path ?? '', PATHINFO_EXTENSION));
+        return $ext === 'doc' && !str_ends_with(strtolower($this->file_path ?? ''), '.docx');
+    }
+
+    public function isImage(): bool
+    {
+        $ext = strtolower($this->file_type ?? pathinfo($this->file_path ?? '', PATHINFO_EXTENSION));
+        return in_array($ext, ['png', 'jpg', 'jpeg', 'webp', 'gif']);
+    }
+
+    public function getFileUrlAttribute(): ?string
+    {
+        if (empty($this->file_path)) {
+            return null;
+        }
+        return \Illuminate\Support\Facades\Storage::disk('public')->url($this->file_path);
+    }
+
+    public function getOriginalFileNameAttribute(): string
+    {
+        return $this->file_name ?? basename($this->file_path ?? 'report.pdf');
     }
 }

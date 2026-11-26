@@ -102,7 +102,7 @@ class OjtTestSeeder extends Seeder
                     'company_id' => $supervisor->id,
                     'start_date' => now()->subDays(30),
                     'end_date' => now()->addDays(60),
-                    'total_required_hours' => 480,
+                    'total_required_hours' => 720,
                     'status' => 'active',
                 ]
             );

@@ -6,7 +6,7 @@
 @section('content')
 <div class="container-fluid">
     <div class="row">
-        <div class="col-lg-8">
+        <div class="col-lg-12">
             <div class="card">
                 <div class="card-header">
                     <div class="d-flex justify-content-between align-items-center">
@@ -65,18 +65,7 @@
                     @endif
 
                     @if($issue->transfer_certificate_path)
-                    <div class="mb-4">
-                        <label class="form-label text-muted">Transfer Certificate</label>
-                        <div class="p-3" style="background: #f8f9fa; border-radius: 0.375rem; display:flex; align-items:center; justify-content:space-between; gap:12px;">
-                            <div>
-                                <p class="mb-0"><strong>{{ $issue->transfer_certificate_name ?? basename($issue->transfer_certificate_path) }}</strong></p>
-                                <small class="text-muted">Uploaded to document the company change and continue DTR tracking.</small>
-                            </div>
-                            <a href="{{ asset('storage/' . $issue->transfer_certificate_path) }}" class="btn btn-sm btn-outline-primary" download>
-                                Download
-                            </a>
-                        </div>
-                    </div>
+                    {{-- Transfer certificate hidden --}}
                     @endif
 
                     <div class="row mb-4">
@@ -110,11 +99,6 @@
                                     <option value="transferred" {{ $issue->student_status === 'transferred' ? 'selected' : '' }}>Transferred to another company</option>
                                 </select>
                             </div>
-                            <div class="mb-3">
-                                <label for="transfer_certificate" class="form-label">Transfer Certificate</label>
-                                <input type="file" name="transfer_certificate" id="transfer_certificate" class="form-control">
-                                <small class="text-muted">Required when the student is transferred to a new company so DTR can continue.</small>
-                            </div>
                             <button type="submit" class="btn btn-success">
                                 <i class="bi bi-check"></i> Mark as Resolved
                             </button>
@@ -124,45 +108,12 @@
                 </div>
             </div>
         </div>
+    </div>
 
-        <div class="col-lg-4">
-            <div class="card">
-                <div class="card-header">
-                    <h6><i class="bi bi-info-circle"></i> Issue Summary</h6>
-                </div>
-                <div class="card-body">
-                    <div class="mb-3">
-                        <small class="text-muted">Status</small>
-                        <p class="h6">
-                            <span class="badge badge-{{ $issue->status === 'resolved' ? 'success' : ($issue->status === 'investigating' ? 'warning' : 'info') }}">
-                                {{ ucfirst($issue->status) }}
-                            </span>
-                        </p>
-                    </div>
-
-                    <div class="mb-3">
-                        <small class="text-muted">Created</small>
-                        <p class="h6">{{ $issue->created_at ? $issue->created_at->format('M d, Y g:i A') : 'N/A' }}</p>
-                    </div>
-
-                    @if($issue->resolution_date)
-                    <div class="mb-3">
-                        <small class="text-muted">Resolved</small>
-                        <p class="h6">{{ $issue->resolution_date->format('M d, Y g:i A') }}</p>
-                    </div>
-                    @endif
-
-                    <div class="mb-3">
-                        <small class="text-muted">Company</small>
-                        <p class="h6">{{ $issue->company->fname ?? 'N/A' }}</p>
-                    </div>
-                </div>
-            </div>
-
-            <a href="{{ route('coordinator.issues.index') }}" class="btn btn-outline-secondary btn-sm w-100 mt-3">
-                <i class="bi bi-arrow-left"></i> Back to Issues
-            </a>
-        </div>
+    <div class="mt-3">
+        <a href="{{ route('coordinator.issues.index') }}" class="btn btn-outline-secondary btn-sm">
+            <i class="bi bi-arrow-left"></i> Back to Issues
+        </a>
     </div>
 </div>
 @endsection

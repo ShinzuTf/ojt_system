@@ -34,7 +34,7 @@ class DocumentController extends Controller
     public function upload(Request $request)
     {
         $request->validate([
-            'document'             => 'required|file|mimes:pdf,docx|max:10240',
+            'document'             => 'required|file|mimes:pdf,docx|max:51200',
             'required_document_id' => 'required|exists:required_documents,id',
         ]);
 

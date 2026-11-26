@@ -44,8 +44,8 @@
                     <div class="row mb-4">
                         <div class="col-md-6">
                             <p>
-                                <strong>Placement Period:</strong><br>
-                                {{ $placement->start_date->format('M d, Y') }} - {{ $placement->end_date->format('M d, Y') }}
+                                <strong>Start Date:</strong><br>
+                                {{ $placement->start_date->format('M d, Y') }}
                             </p>
                         </div>
                         <div class="col-md-6">
@@ -116,38 +116,9 @@
                 </div>
             </div>
 
-            <!-- Certifications Section -->
             <div class="row">
-                <div class="col-md-6">
-                    <div class="card shadow">
-                        <div class="card-header bg-warning text-dark">
-                            <h5 class="mb-0"><i class="fas fa-certificate"></i> Certification Status</h5>
-                        </div>
-                        <div class="card-body">
-                            @if($placement->certifications->count() > 0)
-                                @foreach($placement->certifications as $cert)
-                                <div class="mb-3 pb-3 border-bottom">
-                                    <h6 class="mb-1">{{ $cert->student->short_name }}</h6>
-                                    <p class="mb-1"><small>Submitted: {{ $cert->created_at->format('M d, Y') }}</small></p>
-                                    <p class="mb-1"><small>Hours: {{ $cert->actual_hours_worked }}</small></p>
-                                    <p class="mb-1"><small>Rating: {{ $cert->final_rating ?? 'N/A' }}/5</small></p>
-                                    <span class="badge badge-{{ $cert->status === 'approved' ? 'success' : ($cert->status === 'verified' ? 'info' : 'warning') }}">
-                                        {{ ucfirst($cert->status) }}
-                                    </span>
-                                    <a href="{{ route('certifications.show', $cert) }}" class="btn btn-sm btn-info float-right">
-                                        View
-                                    </a>
-                                </div>
-                                @endforeach
-                            @else
-                                <p class="text-muted text-center">No certifications yet</p>
-                            @endif
-                        </div>
-                    </div>
-                </div>
-
                 <!-- Completion Section -->
-                <div class="col-md-6">
+                <div class="col-md-12">
                     <div class="card shadow">
                         <div class="card-header bg-success text-white">
                             <h5 class="mb-0"><i class="fas fa-tasks"></i> Completion Status</h5>

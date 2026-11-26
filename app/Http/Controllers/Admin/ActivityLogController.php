@@ -16,7 +16,7 @@ class ActivityLogController extends Controller
     {
         $query = ActivityLog::with('user', 'targetUser')
             ->whereHas('user', function ($q) {
-                $q->whereIn('role', ['student', 'coordinator', 'supervisor']);
+                $q->whereIn('role', ['student', 'coordinator', 'school_coordinator', 'supervisor', 'admin']);
             })
             ->orderBy('created_at', 'desc');
 
@@ -55,7 +55,7 @@ class ActivityLogController extends Controller
         }
 
         $activities = $query->paginate(50);
-        $users = User::orderBy('fname')->get();
+        $users = User::whereIn('role', ['student', 'coordinator', 'school_coordinator', 'supervisor', 'admin'])->orderBy('fname')->get();
         
         // Get available activity types
         $activityTypes = ActivityLog::select('activity')
@@ -206,13 +206,12 @@ class ActivityLogController extends Controller
     }
 
     /**
-     * Export activity logs to CSV
+     * Export activity logs to printable HTML / PDF
      */
     public function export(Request $request)
     {
         $query = ActivityLog::with('user', 'targetUser');
 
-        // Apply same filters as index
         if ($request->has('activity') && $request->activity) {
             $query->where('activity', $request->activity);
         }
@@ -230,37 +229,88 @@ class ActivityLogController extends Controller
         }
 
         $activities = $query->orderBy('created_at', 'desc')->get();
+        $timestamp = now()->format('F j, Y \a\t g:i A');
 
-        // Generate CSV
-        $filename = 'activity-logs-' . now()->format('Y-m-d-His') . '.csv';
-        $headers = [
-            'Content-Type' => 'text/csv',
-            'Content-Disposition' => "attachment; filename=$filename",
-        ];
+        $html = <<<HTML
+<!DOCTYPE html>
+<html>
+<head>
+    <meta charset="UTF-8">
+    <title>Activity Audit Logs PDF Export</title>
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/html2pdf.js/0.10.1/html2pdf.bundle.min.js"></script>
+    <style>
+        body { font-family: Arial, sans-serif; margin: 20px; color: #333; }
+        h1 { color: #5b21b6; text-align: center; margin-bottom: 5px; }
+        p.sub { text-align: center; color: #6b7280; margin-top: 0; margin-bottom: 20px; font-size: 14px; }
+        table { width: 100%; border-collapse: collapse; margin-top: 15px; font-size: 13px; }
+        th { background-color: #5b21b6; color: white; padding: 10px; text-align: left; }
+        td { padding: 8px 10px; border-bottom: 1px solid #e5e7eb; }
+        tr:nth-child(even) { background-color: #f9fafb; }
+        .footer { text-align: center; color: #9ca3af; font-size: 12px; margin-top: 30px; }
+        .no-print-bar { background: #f3f4f6; padding: 12px; text-align: center; margin-bottom: 20px; border-radius: 8px; }
+        .btn-act { background: #5b21b6; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; margin: 0 4px; text-decoration: none; }
+        .btn-sec { background: #4b5563; color: white; border: none; padding: 8px 16px; border-radius: 6px; font-weight: 600; cursor: pointer; margin: 0 4px; }
+    </style>
+</head>
+<body>
+    <div class="no-print-bar" id="actionHeader">
+        <span>📄 <strong>PDF Export Ready</strong></span>
+        <button class="btn-act" onclick="triggerPdfSave()">Download PDF File</button>
+        <button class="btn-sec" onclick="window.print()">Print Page</button>
+    </div>
+    <div id="pdfContent">
+        <h1>PHILCST CCS OJT System</h1>
+        <p class="sub">Activity Audit Logs — Generated on {$timestamp}</p>
+        <table>
+            <thead>
+                <tr>
+                    <th>Date & Time</th>
+                    <th>User</th>
+                    <th>Activity</th>
+                    <th>Target User</th>
+                    <th>IP Address</th>
+                    <th>Status</th>
+                </tr>
+            </thead>
+            <tbody>
+HTML;
 
-        $callback = function () use ($activities) {
-            $file = fopen('php://output', 'w');
-            fputcsv($file, [
-                'Date', 'User', 'Activity', 'Module', 'Action', 'Description', 'Target User', 'Status', 'IP Address'
-            ]);
+        foreach ($activities as $activity) {
+            $date = $activity->created_at->format('M d, Y H:i:s');
+            $user = htmlspecialchars($activity->user?->email ?? 'System');
+            $act = htmlspecialchars(str_replace('_', ' ', $activity->activity));
+            $target = htmlspecialchars($activity->targetUser?->email ?? '—');
+            $ip = htmlspecialchars($activity->ip_address ?? '—');
+            $status = htmlspecialchars($activity->status);
 
-            foreach ($activities as $activity) {
-                fputcsv($file, [
-                    $activity->created_at->format('Y-m-d H:i:s'),
-                    $activity->user?->email ?? 'N/A',
-                    $activity->activity,
-                    $activity->module,
-                    $activity->action,
-                    $activity->description,
-                    $activity->targetUser?->email ?? 'N/A',
-                    $activity->status,
-                    $activity->ip_address,
-                ]);
-            }
+            $html .= "<tr><td>{$date}</td><td>{$user}</td><td>{$act}</td><td>{$target}</td><td>{$ip}</td><td>{$status}</td></tr>";
+        }
 
-            fclose($file);
+        $html .= <<<HTML2
+            </tbody>
+        </table>
+        <div class="footer"><p>Confidential Audit Trail — PHILCST CCS OJT System</p></div>
+    </div>
+    <script>
+        function triggerPdfSave() {
+            const element = document.getElementById('pdfContent');
+            const opt = {
+                margin:       [0.4, 0.4, 0.4, 0.4],
+                filename:     'Activity_Audit_Logs.pdf',
+                image:        { type: 'jpeg', quality: 0.98 },
+                html2canvas:  { scale: 2 },
+                jsPDF:        { unit: 'in', format: 'letter', orientation: 'landscape' }
+            };
+            html2pdf().set(opt).from(element).save();
+        }
+        window.onload = function() {
+            setTimeout(triggerPdfSave, 500);
         };
+    </script>
+</body>
+</html>
+HTML2;
 
-        return response()->stream($callback, 200, $headers);
+        return response($html, 200, ['Content-Type' => 'text/html; charset=utf-8']);
     }
 }

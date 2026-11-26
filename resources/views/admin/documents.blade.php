@@ -12,7 +12,7 @@
 <div class="page-header-row">
     <div class="page-header">
         <h1 class="page-title">Document Review</h1>
-        <p class="page-subtitle">Review, approve, or reject student OJT document submissions</p>
+        <p class="page-subtitle">Review, approve, or reject student OJT system reports</p>
     </div>
 </div>
 
@@ -38,7 +38,7 @@
                 <option>MOA / Training Agreement</option>
                 <option>Communication Letter</option>
                 <option>Parental Consent Form</option>
-                <option>OJT Weekly Reports</option>
+                <option>OJT Weekly System Reports</option>
                 <option>Final Evaluation</option>
             </select>
             <select class="form-select" style="padding:8px 32px 8px 14px; font-size:0.84rem; width:auto;">
@@ -106,7 +106,7 @@
                     @empty
                     <tr>
                         <td colspan="6" style="text-align:center; padding:48px; color:var(--gray-400);">
-                            No document submissions found.
+                            No system reports found.
                         </td>
                     </tr>
                     @endforelse

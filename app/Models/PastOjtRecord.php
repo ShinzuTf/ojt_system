@@ -14,6 +14,8 @@ class PastOjtRecord extends Model
         'student_number',
         'course',
         'year_level',
+        'school_year',
+        'semester',
         'company_name',
         'company_email',
         'company_address',

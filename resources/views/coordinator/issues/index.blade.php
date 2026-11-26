@@ -28,9 +28,7 @@
                                 <th>Type</th>
                                 <th>Student</th>
                                 <th>Description</th>
-                                <th>Impact</th>
                                 <th>Assigned To</th>
-                                <th>Status</th>
                                 <th>Action</th>
                             </tr>
                         </thead>
@@ -40,13 +38,7 @@
                                     <td><span class="badge">{{ ucfirst($issue->issue_type) }}</span></td>
                                     <td><strong>{{ $issue->student->name }}</strong></td>
                                     <td>{{ substr($issue->description, 0, 50) }}...</td>
-                                    <td>
-                                        <span class="badge badge-{{ $issue->impact === 'high' ? 'danger' : ($issue->impact === 'medium' ? 'warning' : 'info') }}">
-                                            {{ ucfirst($issue->impact) }}
-                                        </span>
-                                    </td>
                                     <td>{{ $issue->assigned_to ? $issue->assignedTo->name : 'Unassigned' }}</td>
-                                    <td><span class="badge badge-{{ $issue->status === 'resolved' ? 'verified' : 'pending' }}">{{ ucfirst($issue->status) }}</span></td>
                                     <td>
                                         <a href="{{ route('coordinator.issues.show', $issue->id) }}" class="btn btn-sm btn-outline-primary">View</a>
                                     </td>
@@ -57,7 +49,7 @@
                 </div>
                 
                 <nav>
-                    {{ $issues->links() }}
+                    {{ $issues->links('pagination::bootstrap-5') }}
                 </nav>
             @else
                 <div class="empty-state">

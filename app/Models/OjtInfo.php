@@ -13,6 +13,8 @@ class OjtInfo extends Model
         'student_number',
         'course',
         'year_level',
+        'school_year',
+        'semester',
         'company_name',
         'company_email',
         'company_address',
@@ -56,5 +58,75 @@ class OjtInfo extends Model
             'ACT'  => 'Associate in Computer Technology',
             default => $this->course ?? '—',
         };
+    }
+
+    /**
+     * Accessor for position (OjtInfo doesn't have position, return N/A)
+     */
+    public function getPositionAttribute()
+    {
+        return null;
+    }
+
+    /**
+     * Alias for start_date (OjtInfo uses ojt_start)
+     */
+    public function getStartDateAttribute()
+    {
+        return $this->ojt_start;
+    }
+
+    /**
+     * Alias for end_date (OjtInfo uses ojt_end)
+     */
+    public function getEndDateAttribute()
+    {
+        return $this->ojt_end;
+    }
+
+    /**
+     * Alias for total_required_hours (OjtInfo uses required_hours)
+     */
+    public function getTotalRequiredHoursAttribute()
+    {
+        return $this->required_hours;
+    }
+
+    /**
+     * Get days elapsed since OJT start
+     */
+    public function getDaysElapsed()
+    {
+        if (!$this->ojt_start) {
+            return 0;
+        }
+
+        $startDate = $this->ojt_start->copy()->startOfDay();
+        $today = now()->startOfDay();
+
+        if ($today->lt($startDate)) {
+            return 0;
+        }
+
+        return (int) $startDate->diffInDays($today);
+    }
+
+    /**
+     * Get days remaining until OJT end
+     */
+    public function getDaysRemaining()
+    {
+        if (!$this->ojt_end) {
+            return 0;
+        }
+
+        $endDate = $this->ojt_end->copy()->startOfDay();
+        $today = now()->startOfDay();
+
+        if ($today->gt($endDate)) {
+            return 0;
+        }
+
+        return (int) $today->diffInDays($endDate);
     }
 }

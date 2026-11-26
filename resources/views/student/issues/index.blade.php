@@ -9,9 +9,6 @@
         <div class="card-header">
             <div class="d-flex justify-content-between align-items-center">
                 <h5><i class="bi bi-exclamation-circle"></i> My Issues & Concerns</h5>
-                <a href="{{ route('student.issues.create') }}" class="btn btn-primary btn-sm">
-                    <i class="bi bi-plus"></i> Report Issue
-                </a>
             </div>
         </div>
         <div class="card-body">
@@ -63,13 +60,13 @@
                 
                 <!-- Pagination -->
                 <nav>
-                    {{ $issues->links() }}
+                    {{ $issues->links('pagination::bootstrap-5') }}
                 </nav>
             @else
                 <div class="empty-state">
                     <i class="bi bi-check-circle"></i>
                     <p>No issues reported</p>
-                    <small class="text-muted">Report any concerns or issues you encounter during your OJT</small>
+                    <small class="text-muted">Issue reporting is handled by your supervisor.</small>
                 </div>
             @endif
         </div>

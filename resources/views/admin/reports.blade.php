@@ -15,7 +15,7 @@
 </div>
 
 {{-- Quick Reports --}}
-<div style="display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap:18px; margin-bottom:28px;">
+<div class="quick-reports-grid no-print" style="display:grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap:18px; margin-bottom:28px;">
     <div class="card" style="cursor:pointer;">
         <div class="card-body" style="display:flex; align-items:center; gap:16px;">
             <div class="stat-icon purple">
@@ -52,7 +52,7 @@
 </div>
 
 {{-- Custom Report Generator --}}
-<div class="card mb-3">
+<div class="card mb-3 no-print">
     <div class="card-header">
         <h2 class="card-title">Generate Custom Report</h2>
     </div>
@@ -73,10 +73,8 @@
                 <div class="form-group">
                     <label class="form-label">Export Format <span class="required">*</span></label>
                     <select name="export_format" class="form-select" required>
-                        <option value="">Select Format</option>
                         <option value="pdf">PDF Document</option>
-                        <option value="xlsx">Excel Spreadsheet (.xlsx)</option>
-                        <option value="csv">CSV File</option>
+                        <option value="print">Printable Format</option>
                     </select>
                 </div>
                 <div class="form-group">

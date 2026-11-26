@@ -9,11 +9,11 @@ class CoordinatorSupervisorReportController extends Controller
 {
     public function index(Request $request)
     {
-        abort_unless(auth()->user()?->isCoordinator(), 403);
+        abort_unless(auth()->user()?->isCoordinator() || auth()->user()?->role === 'admin', 403);
 
         $query = Evaluation::with(['supervisor', 'trainee'])
             ->whereHas('supervisor', function ($q) {
-                $q->where('role', 'supervisor');
+                $q->where('role', 'coordinator');
             });
 
         if ($request->filled('status')) {

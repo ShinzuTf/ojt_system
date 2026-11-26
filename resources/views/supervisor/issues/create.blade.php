@@ -59,7 +59,7 @@
                         </div>
 
                         <!-- Impact Level -->
-                        <div class="mb-4">
+                        <!-- <div class="mb-4">
                             <label for="impact" class="form-label"><strong>Impact Level</strong></label>
                             <div class="btn-group w-100" role="group">
                                 <input type="radio" class="btn-check" name="impact" id="impact_low" value="low" {{ old('impact') == 'low' ? 'checked' : '' }} required>
@@ -80,7 +80,7 @@
                             @error('impact')
                                 <div class="text-danger small mt-2">{{ $message }}</div>
                             @enderror
-                        </div>
+                        </div> -->
 
                         <!-- Form Actions -->
                         <div class="d-flex gap-3 mt-5">

@@ -17,7 +17,7 @@ class ReportController extends Controller
 
         if ($user->role === 'student') {
             $query->where('submitted_by', $user->id);
-        } elseif ($user->role === 'supervisor') {
+        } elseif ($user->role === 'coordinator') {
             $query->whereHas('submittedBy', fn($q) => $q->where('company_id', $user->company_id));
         } elseif ($user->role === 'coordinator') {
             // Coordinator sees all reports
@@ -110,7 +110,7 @@ class ReportController extends Controller
     {
         $user = auth()->user();
 
-        if (! in_array($user->role, ['supervisor', 'coordinator'])) {
+        if (! in_array($user->role, ['coordinator', 'admin'])) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -130,7 +130,7 @@ class ReportController extends Controller
     {
         $user = auth()->user();
 
-        if (! in_array($user->role, ['supervisor', 'coordinator'])) {
+        if (! in_array($user->role, ['coordinator', 'admin'])) {
             return response()->json(['error' => 'Unauthorized'], 403);
         }
 
@@ -148,7 +148,7 @@ class ReportController extends Controller
     {
         $user = auth()->user();
 
-        if ($user->role !== 'supervisor') {
+        if (! in_array($user->role, ['coordinator', 'admin'])) {
             return response()->json(['error' => 'Only supervisors can escalate'], 403);
         }
 
